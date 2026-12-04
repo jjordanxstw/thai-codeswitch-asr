@@ -19,6 +19,10 @@ classifiers = [
 ]
 dependencies = []
 
+[project.optional-dependencies]
+# Loading datasets from the Hugging Face Hub. Not installed in CI.
+hub = ["datasets>=3.0"]
+
 [project.scripts]
 thai-codeswitch-asr = "thai_codeswitch_asr.cli:main"
 
@@ -67,6 +71,11 @@ select = [
 python_version = "3.11"
 strict = true
 files = ["src", "tests"]
+
+[[tool.mypy.overrides]]
+# Optional dependency without type information; imported only when installed.
+module = ["datasets", "datasets.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules"]
