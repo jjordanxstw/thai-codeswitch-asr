@@ -16,6 +16,7 @@ from enum import StrEnum
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from thai_codeswitch_asr.conventions import find_convention_problems
 from thai_codeswitch_asr.jsonl import JsonlError, iter_jsonl
 from thai_codeswitch_asr.normalize import normalize
 
@@ -166,6 +167,11 @@ def parse_utterance(record: Mapping[str, Any]) -> tuple[Utterance | None, list[s
         problems.append(problem)
     if not isinstance(text, str) or not normalize(text):
         problems.append("'text' must be a string with at least one word after normalization")
+    else:
+        problems += [
+            f"'text' breaks the conventions ({problem.kind}): {problem.text!r}; {problem.advice}"
+            for problem in find_convention_problems(text)
+        ]
     if not isinstance(speaker_id, str) or not _SPEAKER_ID.fullmatch(speaker_id):
         problems.append("'speaker_id' must look like 'spk_' followed by 4-32 hex digits")
     if not isinstance(split, str) or split not in _SPLITS:
