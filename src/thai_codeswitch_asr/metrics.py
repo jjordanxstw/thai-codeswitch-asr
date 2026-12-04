@@ -23,13 +23,14 @@ from dataclasses import dataclass
 from enum import StrEnum
 
 from thai_codeswitch_asr._script import is_latin_letter
-from thai_codeswitch_asr.align import align
+from thai_codeswitch_asr.align import EditCounts, align
 from thai_codeswitch_asr.normalize import normalize
 from thai_codeswitch_asr.tokens import TokenKind, tokenize
 
 __all__ = [
     "DensityBucket",
     "TermCounts",
+    "UtteranceScore",
     "cer_units",
     "character_error_rate",
     "english_density",
@@ -39,6 +40,7 @@ __all__ = [
     "mer_units",
     "missed_terms",
     "mixed_error_rate",
+    "score_utterance",
 ]
 
 Normalizer = Callable[[str], str]
@@ -246,3 +248,56 @@ def english_density(text: str) -> float:
             latin_letters += sum(is_latin_letter(char) for char in token.text)
     counted = latin_letters + thai_characters
     return latin_letters / counted if counted else 0.0
+
+
+@dataclass(frozen=True, slots=True)
+class UtteranceScore:
+    """Every metric for one reference and hypothesis pair."""
+
+    reference: str
+    """The normalized reference."""
+    hypothesis: str
+    """The normalized hypothesis."""
+    mer: EditCounts
+    """Edit counts over mixed tokens."""
+    cer: EditCounts
+    """Edit counts over characters, ignoring whitespace."""
+    terms: TermCounts
+    """English-term matches."""
+    missed_terms: tuple[str, ...]
+    """English reference terms not found in the hypothesis, in order."""
+    english_density: float
+    """English density of the reference."""
+
+    @property
+    def density_bucket(self) -> DensityBucket:
+        """The bucket of the reference's English density."""
+        return DensityBucket.of(self.english_density)
+
+
+def score_utterance(
+    reference: str, hypothesis: str, *, normalizer: Normalizer = normalize
+) -> UtteranceScore:
+    """Normalize a reference and a hypothesis and compute every metric.
+
+    Pass ``normalizer=str`` to score text that is already normalized.
+
+    >>> score = score_utterance("Deploy ก่อน", "ดีพลอยก่อน")
+    >>> score.mer.error_rate, score.missed_terms, score.density_bucket.value
+    (1.2, ('deploy',), '>50%')
+    """
+    reference = normalizer(reference)
+    hypothesis = normalizer(hypothesis)
+    reference_tokens = mer_units(reference)
+    hypothesis_tokens = mer_units(hypothesis)
+    reference_terms = english_terms(reference)
+    hypothesis_terms = english_terms(hypothesis)
+    return UtteranceScore(
+        reference=reference,
+        hypothesis=hypothesis,
+        mer=align(reference_tokens, hypothesis_tokens).counts,
+        cer=align(cer_units(reference), cer_units(hypothesis)).counts,
+        terms=match_terms(reference_terms, hypothesis_terms),
+        missed_terms=tuple(missed_terms(reference_terms, hypothesis_terms)),
+        english_density=english_density(reference),
+    )
