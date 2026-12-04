@@ -225,3 +225,35 @@ class TestValidateDataset:
     def test_missing_manifest(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
         assert main(["validate-dataset", str(tmp_path / "absent.jsonl")]) == 1
         assert "error:" in capsys.readouterr().err
+
+
+class TestCheckPrompts:
+    def write_prompts(self, tmp_path: Path, texts: list[str]) -> Path:
+        records = [{"id": f"p_{index}", "text": text} for index, text in enumerate(texts)]
+        return write_jsonl(tmp_path / "prompts.jsonl", records)
+
+    def test_clean_prompts(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        path = self.write_prompts(tmp_path, ["ไปกินข้าว", "review PR เลย"])
+        assert main(["check-prompts", str(path), "--min-share", "0"]) == 0
+        output = capsys.readouterr().out.splitlines()
+        assert output == [
+            f"{path.as_posix()}: 2 prompts",
+            "English density: 0% 1, 1-20% 0, 21-50% 0, >50% 1",
+        ]
+
+    def test_problems_fail_the_check(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        path = self.write_prompts(tmp_path, ["ไปกินข้าว", "โทร 0812345678 นะ"])
+        assert main(["check-prompts", str(path)]) == 1
+        error = capsys.readouterr().err
+        assert "possible personal information (phone number): '0812345678'" in error
+        assert "English-density bucket >50% has 0 of 2 prompts" in error
+
+    @pytest.mark.parametrize("share", ["-0.1", "1.5"])
+    def test_rejects_shares_outside_zero_to_one(
+        self, tmp_path: Path, share: str, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        path = self.write_prompts(tmp_path, ["ไป"])
+        assert main(["check-prompts", str(path), "--min-share", share]) == 1
+        assert "--min-share must be between 0 and 1" in capsys.readouterr().err

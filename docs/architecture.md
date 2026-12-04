@@ -20,6 +20,7 @@ proposed ADRs in [adr/](adr/).
 |---|---|---|---|
 | Normalize text | `normalize` | Raw transcript | Canonical transcript |
 | Score | `tokens`, `align`, `metrics`, `scoring` | Normalized reference and hypothesis | MER, CER, English-term recall and precision, English density |
+| Check prompts | `prompts` | Prompt sentences (JSONL) | Personal-information findings, density coverage |
 | Validate data | `manifest` | Manifest and speakers (JSONL) | Problems by file and line, per-split summary |
 | Load data | `data` *(planned)* | Hugging Face dataset revision | 16 kHz audio and transcripts, speaker-disjoint splits |
 | Evaluate | `evaluate` *(planned)* | Model and dataset | Predictions (JSONL) |
