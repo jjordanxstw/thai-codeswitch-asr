@@ -25,9 +25,15 @@ prompt through `prompt_id` (see [dataset-format.md](dataset-format.md)).
 
 ## Writing guidelines
 
+Prompts follow the same conventions as transcripts
+([transcription-guidelines.md](transcription-guidelines.md)), so a
+read-speech transcript only changes where the speaker departs from the
+prompt.
+
 - Write natural workplace Thai, the way people really speak, with English
   terms in Latin script (`deploy`, not `ดีพลอย`).
-- Write numbers as digits, as the transcripts will.
+- Write numbers as digits, as the transcripts will, and write units and
+  symbols that are read aloud as words (`50 เปอร์เซ็นต์`, not `50%`).
 - Cover every English-density bucket, including some Thai-only control
   sentences (see [metrics.md](metrics.md), section 5).
 - Never include names, phone numbers, e-mail or web addresses, ID numbers,

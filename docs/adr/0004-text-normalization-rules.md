@@ -54,7 +54,8 @@ Two decisions need explaining:
   metrics ignore space placement (see [metrics.md](../metrics.md)).
 
 Numbers are not converted to words or the other way round: `100` and
-`ร้อย` stay different. Transcription guidelines will ask for digits.
+`ร้อย` stay different. The
+[transcription guidelines](../transcription-guidelines.md) ask for digits.
 
 ## Alternatives considered
 

@@ -104,6 +104,8 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
         ([docs/prompts.md](docs/prompts.md))
   - [x] Consent form and dataset card templates
         ([docs/templates/](docs/templates/))
+  - [x] Transcription guidelines
+        ([docs/transcription-guidelines.md](docs/transcription-guidelines.md))
   - [x] Dataset loader for local folders and the Hugging Face Hub
   - [ ] Decide the minimum speaker age, the dataset license and the data
         controller; have the consent form reviewed

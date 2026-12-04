@@ -25,6 +25,13 @@ It must be followed before any audio is recorded.
 - **Spontaneous speech (optional):** short answers on given work topics, for
   example "describe your last project".
 
+## Transcription
+
+Transcripts follow the
+[transcription guidelines](transcription-guidelines.md). An utterance that
+cannot be transcribed with confidence is left out of the release rather
+than guessed.
+
 ## Personal information
 
 - Prompts never ask for names, phone numbers, addresses or ID numbers.

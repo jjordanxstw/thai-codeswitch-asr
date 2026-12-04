@@ -71,7 +71,9 @@ defined in the project's
   personal information with `thai-codeswitch-asr check-prompts`.
 - **Spontaneous speech:** `[DESCRIPTION, or "none in this version"]`.
 - **Recording setup:** `[DEVICES AND ENVIRONMENTS]`.
-- **Transcription:** `[WHO TRANSCRIBED, GUIDELINES, REVIEW PROCESS]`.
+- **Transcription:** following the project's
+  [transcription guidelines](https://github.com/jjordanxstw/thai-codeswitch-asr/blob/main/docs/transcription-guidelines.md).
+  `[WHO TRANSCRIBED, REVIEW PROCESS]`.
 - **Synthetic speech:** `[TTS MODEL AND LICENSE, or "none"]`. Never in the
   test split.
 
