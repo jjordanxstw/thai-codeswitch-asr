@@ -9,6 +9,8 @@
   personal information and English-density coverage before recording.
 - ``thai-codeswitch-asr evaluate`` runs a speech recognition model over a
   dataset, scores it and records everything needed to reproduce the run.
+- ``thai-codeswitch-asr report`` compares results files in a Markdown
+  results table with an error analysis.
 """
 
 from __future__ import annotations
@@ -25,6 +27,7 @@ from typing import Any
 
 from thai_codeswitch_asr import __version__
 from thai_codeswitch_asr.audio import AudioError
+from thai_codeswitch_asr.comparison import render_comparison
 from thai_codeswitch_asr.config import ConfigError, load_run_config
 from thai_codeswitch_asr.evaluate import (
     HYPOTHESES_FILE,
@@ -46,6 +49,7 @@ from thai_codeswitch_asr.metrics import DensityBucket, english_density
 from thai_codeswitch_asr.normalize import normalize
 from thai_codeswitch_asr.prompts import check_prompts
 from thai_codeswitch_asr.report import corpus_to_dict, format_rate, render_markdown
+from thai_codeswitch_asr.results import ResultsError, load_run
 from thai_codeswitch_asr.scoring import AggregateScore, CorpusScore, score_corpus
 
 __all__ = ["build_parser", "main"]
@@ -160,6 +164,28 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit", type=int, metavar="N", help="evaluate only the first N utterances"
     )
     evaluation.set_defaults(handler=_run_evaluate)
+
+    report = commands.add_parser(
+        "report",
+        help="compare results files in a Markdown report",
+        description=(
+            "Compare the results files of evaluate (or score --json) in a Markdown report: "
+            "a results table, rates by English density, the most missed English terms and "
+            "an error analysis of each run. See docs/evaluation.md."
+        ),
+    )
+    report.add_argument("results", type=Path, nargs="+", help="results JSON files")
+    report.add_argument(
+        "-o", "--output", type=Path, metavar="PATH", help="write the report to a file"
+    )
+    report.add_argument(
+        "--top",
+        type=int,
+        default=10,
+        metavar="N",
+        help="length of the lists of missed terms, confusions and substitutions (default: 10)",
+    )
+    report.set_defaults(handler=_run_report)
     return parser
 
 
@@ -323,6 +349,19 @@ def _run_evaluate(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_report(args: argparse.Namespace) -> int:
+    if args.top < 0:
+        raise InputError("--top must not be negative")
+    runs = [load_run(path) for path in args.results]
+    text = render_comparison(runs, top=args.top)
+    if args.output is None:
+        sys.stdout.write(text)
+        return 0
+    _write_text(args.output, text)
+    print(f"wrote a report on {len(runs)} runs to {args.output.as_posix()}")
+    return 0
+
+
 def _use_safe_output() -> None:
     """Escape characters the console cannot show instead of crashing on them."""
     for stream in (sys.stdout, sys.stderr):
@@ -351,6 +390,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         InputError,
         JsonlError,
         OSError,
+        ResultsError,
     ) as error:
         print(f"{PROGRAM}: error: {error}", file=sys.stderr)
         return 1
