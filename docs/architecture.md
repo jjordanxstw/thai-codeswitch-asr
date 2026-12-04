@@ -18,25 +18,28 @@ proposed ADRs in [adr/](adr/).
 
 | Step | Module | Input | Output |
 |---|---|---|---|
-| Normalize text | `normalize` *(planned)* | Raw transcript | Canonical transcript |
+| Normalize text | `normalize` | Raw transcript | Canonical transcript |
 | Score | `metrics` *(planned)* | Reference and hypothesis | MER, CER, English-term recall |
 | Load data | `data` *(planned)* | Hugging Face dataset revision | 16 kHz audio and transcripts, speaker-disjoint splits |
 | Evaluate | `evaluate` *(planned)* | Model and dataset | Predictions (JSONL) and a metrics report |
 | Fine-tune | `train` *(planned)* | Config file | LoRA adapter and training logs |
 
-## Text normalization *(planned)*
+## Text normalization
 
 Both references and model outputs go through the same normalization before
-scoring:
+scoring (`thai_codeswitch_asr.normalize`):
 
-- Unicode NFC, and removal of zero-width characters
-- English terms written in Latin script, lower case
-- Numbers written as digits
-- Punctuation removed
-- Consistent spacing between Thai and Latin text
+- Unicode NFC, and removal of zero-width and other invisible characters
+- Repair of Thai typing variants that look identical on screen
+- Numbers written as ASCII digits, including Thai digits
+- English terms in Latin script, lower case
+- Punctuation and symbols removed
+- One space between Thai and Latin text, and around the repetition mark `ๆ`
 
-The rules are covered by unit tests, because a normalization bug silently
-changes every reported number.
+The rules are covered by unit and property tests, because a normalization bug
+silently changes every reported number. The exact rules are in
+[metrics.md](metrics.md), and the reasons in
+[ADR 0004](adr/0004-text-normalization-rules.md).
 
 ## Data splits *(planned)*
 
