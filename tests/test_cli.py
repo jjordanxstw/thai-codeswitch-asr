@@ -255,6 +255,13 @@ class TestCheckPrompts:
         assert "possible personal information (phone number): '0812345678'" in error
         assert "English-density bucket >50% has 0 of 2 prompts" in error
 
+    def test_convention_problems_fail_the_check(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        path = self.write_prompts(tmp_path, ["ไปกินข้าว", "[pause] review PR"])
+        assert main(["check-prompts", str(path), "--min-share", "0"]) == 1
+        assert "breaks the conventions (tag or brackets): '[pause]'" in capsys.readouterr().err
+
     @pytest.mark.parametrize("share", ["-0.1", "1.5"])
     def test_rejects_shares_outside_zero_to_one(
         self, tmp_path: Path, share: str, capsys: pytest.CaptureFixture[str]
