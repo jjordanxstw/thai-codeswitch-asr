@@ -1,0 +1,201 @@
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+from thai_codeswitch_asr.comparison import render_comparison
+from thai_codeswitch_asr.results import Run
+from thai_codeswitch_asr.scoring import score_corpus
+
+REFERENCES = [
+    ("u1", "เดี๋ยว deploy ขึ้น production ก่อน"),
+    ("u2", "ประชุม 9 โมง"),
+    ("u3", "review PR แล้ว merge"),
+]
+GOOD = ["เดี๋ยว deploy ขึ้น production ก่อน", "ประชุม 9 โมง", "review pr แล้ว marge"]
+BAD = ["เดี๋ยวดีพลอยขึ้น ก่อน", "ประชุม 15 โมง", "รีวิว pr แล้ว merge"]
+
+
+def make_run(
+    name: str,
+    hypotheses: list[str],
+    *,
+    metadata: dict[str, Any] | None = None,
+    references: list[tuple[str, str]] = REFERENCES,
+    path: str | None = None,
+) -> Run:
+    corpus = score_corpus(
+        (key, reference, hypothesis)
+        for (key, reference), hypothesis in zip(references, hypotheses, strict=True)
+    )
+    return Run(
+        name=name,
+        path=Path(path or f"outputs/{name}/results.json"),
+        metadata=metadata if metadata is not None else {"run": {"name": name}},
+        corpus=corpus,
+    )
+
+
+def section(report: str, heading: str) -> str:
+    """Return the text under a heading, up to the next heading of the same level."""
+    level = heading.split(" ")[0]
+    start = report.index(heading + "\n")
+    rest = report[start + len(heading) + 1 :]
+    ends = [rest.find(f"\n{level} ")] if f"\n{level} " in rest else []
+    return rest[: ends[0]] if ends else rest
+
+
+@pytest.fixture
+def report() -> str:
+    good = make_run(
+        "good",
+        GOOD,
+        metadata={
+            "run": {"name": "good"},
+            "backend": {"model": "openai/whisper-small", "revision": "v1"},
+            "runtime": {"real_time_factor": 0.25},
+        },
+    )
+    return render_comparison([good, make_run("bad", BAD)], top=10)
+
+
+class TestResultsTable:
+    def test_one_row_per_run(self, report: str) -> None:
+        table = section(report, "## Results")
+        assert (
+            "| Run | Model | Utterances | MER | CER | Term recall | Term precision | RTF |" in table
+        )
+        assert "| good | openai/whisper-small | 3 | " in table
+        assert table.count("| bad | n/a | 3 | ") == 1
+        assert "| 0.250 |" in table
+
+    def test_heading_counts_runs(self, report: str) -> None:
+        assert report.startswith("# Benchmark report\n\n2 runs. ")
+        assert render_comparison([make_run("only", GOOD)]).startswith(
+            "# Benchmark report\n\n1 run. "
+        )
+
+    def test_comparable_runs_have_no_warning(self, report: str) -> None:
+        assert "Warning" not in report
+        assert "Note" not in report
+
+    def test_needs_a_run(self) -> None:
+        with pytest.raises(ValueError, match="no runs to compare"):
+            render_comparison([])
+
+    def test_odd_metadata_is_shown_as_unknown(self) -> None:
+        run = make_run("odd", GOOD, metadata={"runtime": [], "backend": "x", "run": "y"})
+        table = section(render_comparison([run]), "## Results")
+        assert "| odd | n/a | 3 |" in table
+        assert table.strip().splitlines()[2].endswith("| n/a |")
+
+
+class TestDensityTables:
+    def test_rates_side_by_side_with_utterance_counts(self, report: str) -> None:
+        table = section(report, "## MER by English density")
+        assert "| English density | Utterances | good | bad |" in table
+        assert "| 0% | 1 | 0.00% | " in table
+        assert "| 1-20% | 0 | n/a | n/a |" in table
+
+    def test_term_recall_by_density(self, report: str) -> None:
+        table = section(report, "## English-term recall by English density")
+        assert "| >50% | 2 | 80.00% | 40.00% |" in table
+
+    def test_different_references_are_flagged(self) -> None:
+        other = [("u1", "ไป deploy"), ("u2", "ประชุม 9 โมง"), ("u3", "review PR")]
+        runs = [
+            make_run("a", GOOD),
+            make_run("b", ["ไป deploy", "ประชุม", "review"], references=other),
+        ]
+        report = render_comparison(runs)
+        assert "> **Warning:** the runs were not scored on the same utterances" in report
+        table = section(report, "## MER by English density")
+        assert "| English density | a | b |" in table
+        assert "| 0% | 0.00% (1) | 40.00% (1) |" in table
+        missed = section(report, "## Most missed English terms (top 10)")
+        assert "| Term | a | b |" in missed
+        assert "| merge | 1 of 1 | 0 of 0 |" in missed
+
+
+class TestMissedTerms:
+    def test_ranked_by_total_misses(self, report: str) -> None:
+        table = section(report, "## Most missed English terms (top 10)")
+        rows = [line for line in table.splitlines() if line.startswith("| ") and "Term" not in line]
+        assert rows == [
+            "| deploy | 1 | 0 | 1 |",
+            "| merge | 1 | 1 | 0 |",
+            "| production | 1 | 0 | 1 |",
+            "| review | 1 | 0 | 1 |",
+        ]
+
+    def test_top_limits_the_list(self) -> None:
+        report = render_comparison([make_run("bad", BAD)], top=1)
+        table = section(report, "## Most missed English terms (top 1)")
+        assert "| deploy |" in table
+        assert "| review |" not in table
+
+    def test_perfect_runs(self) -> None:
+        perfect = [reference for _, reference in REFERENCES]
+        report = render_comparison([make_run("perfect", perfect)])
+        assert "No English term was missed." in report
+        assert "No English term is inside an error region." in report
+        assert report.count("None.") == 2
+
+
+class TestErrorAnalysis:
+    def test_one_section_per_run(self, report: str) -> None:
+        analysis = section(report, "## Error analysis")
+        assert "### good" in analysis
+        assert "### bad" in analysis
+
+    def test_errors_by_script(self, report: str) -> None:
+        bad = section(section(report, "## Error analysis"), "### bad")
+        assert "| Script | Reference tokens | Substitutions | Deletions | Insertions |" in bad
+        assert "| Number | 1 | 1 | 0 | 0 | 100.00% |" in bad
+        assert "| Other |" not in bad
+
+    def test_how_english_terms_were_missed(self, report: str) -> None:
+        bad = section(section(report, "## Error analysis"), "### bad")
+        assert "| written in Thai script | 2 | 40.00% |" in bad
+        assert "| left out | 1 | 20.00% |" in bad
+        assert "| replaced by another word | 0 | 0.00% |" in bad
+
+    def test_confusions_and_substitutions(self, report: str) -> None:
+        analysis = section(report, "## Error analysis")
+        good, bad = section(analysis, "### good"), section(analysis, "### bad")
+        assert "| deploy | ดีพลอย | 1 |" in bad
+        assert "| production | (nothing) | 1 |" in bad
+        assert "| Number | 15 | 9 | 1 |" not in bad
+        assert "| Number | 9 | 15 | 1 |" in bad
+        assert "| English | merge | marge | 1 |" in good
+
+    def test_thai_marks_are_shown_on_a_dotted_circle(self) -> None:
+        run = make_run("tones", ["ข่าว"], references=[("u1", "ข้าว")])
+        report = render_comparison([run])
+        assert "| Thai | \N{DOTTED CIRCLE}\N{THAI CHARACTER MAI THO} | " in report
+
+    def test_empty_run(self) -> None:
+        run = make_run("empty", [], references=[])
+        report = render_comparison([run])
+        assert "No tokens." in report
+        assert "| empty | n/a | 0 | n/a |" in report
+
+
+class TestRunDetails:
+    def test_lists_the_file_and_run_details(self, report: str) -> None:
+        details = section(report, "## Runs")
+        good = section(details, "### good")
+        assert "- **Results file:** outputs/good/results.json" in good
+        assert "- **Model:** openai/whisper-small at v1" in good
+
+    def test_duplicate_names_are_told_apart_by_path(self) -> None:
+        runs = [make_run("same", GOOD, path="a/results.json"), make_run("same", BAD, path="b.json")]
+        report = render_comparison(runs)
+        assert "| same (a/results.json) |" in report
+        assert "### same (b.json)" in report
+
+    def test_partial_runs_are_noted(self) -> None:
+        runs = [make_run("quick", GOOD, metadata={"run": {"name": "quick", "limit": 3}})]
+        report = render_comparison(runs)
+        assert "> **Note:** only part of the dataset was evaluated in: quick." in report
+        assert "- **Limit:** first 3 utterances only" in report
