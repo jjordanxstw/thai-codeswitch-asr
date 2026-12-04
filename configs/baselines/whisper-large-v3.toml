@@ -1,0 +1,16 @@
+# Baseline: OpenAI Whisper large-v3 (1.55B parameters), multilingual.
+# Model card and license (Apache-2.0): https://huggingface.co/openai/whisper-large-v3
+# Greedy decoding with the Thai language token, on CPU in float32: the
+# reference setup that anyone can reproduce. See docs/evaluation.md.
+name = "whisper-large-v3"
+batch_size = 2
+seed = 0
+
+[backend]
+type = "whisper"
+model = "openai/whisper-large-v3"
+revision = "06f233fe06e710322aca913c1bc4249a0d71fce1"
+language = "th"
+num_beams = 1
+device = "cpu"
+dtype = "float32"

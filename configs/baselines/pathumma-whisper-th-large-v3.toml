@@ -1,0 +1,16 @@
+# Baseline: Whisper large-v3 fine-tuned on Thai by NECTEC (Pathumma).
+# Model card and license (Apache-2.0): https://huggingface.co/nectec/Pathumma-whisper-th-large-v3
+# Greedy decoding with the Thai language token, on CPU in float32: the
+# reference setup that anyone can reproduce. See docs/evaluation.md.
+name = "pathumma-whisper-th-large-v3"
+batch_size = 2
+seed = 0
+
+[backend]
+type = "whisper"
+model = "nectec/Pathumma-whisper-th-large-v3"
+revision = "6d5e4f2fc7fc2c05447b3626dd346b1793682eb9"
+language = "th"
+num_beams = 1
+device = "cpu"
+dtype = "float32"

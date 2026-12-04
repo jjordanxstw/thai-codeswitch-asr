@@ -1,0 +1,16 @@
+# Baseline: Whisper medium fine-tuned on Thai by biodatlab.
+# Model card and license (Apache-2.0): https://huggingface.co/biodatlab/whisper-th-medium-combined
+# Greedy decoding with the Thai language token, on CPU in float32: the
+# reference setup that anyone can reproduce. See docs/evaluation.md.
+name = "whisper-th-medium-combined"
+batch_size = 4
+seed = 0
+
+[backend]
+type = "whisper"
+model = "biodatlab/whisper-th-medium-combined"
+revision = "eebf84255cc7f242a504f64ec09ec33d32903fe1"
+language = "th"
+num_beams = 1
+device = "cpu"
+dtype = "float32"

@@ -1,0 +1,16 @@
+# Baseline: Whisper large-v3 fine-tuned on Thai by biodatlab.
+# Model card and license (Apache-2.0): https://huggingface.co/biodatlab/whisper-th-large-v3-combined
+# Greedy decoding with the Thai language token, on CPU in float32: the
+# reference setup that anyone can reproduce. See docs/evaluation.md.
+name = "whisper-th-large-v3-combined"
+batch_size = 2
+seed = 0
+
+[backend]
+type = "whisper"
+model = "biodatlab/whisper-th-large-v3-combined"
+revision = "ba7197f618400e41b4826c18b2f48e0bc45ed3ca"
+language = "th"
+num_beams = 1
+device = "cpu"
+dtype = "float32"
