@@ -59,6 +59,11 @@ code 1 if there are any:
   number of 9 or more digits, a social media handle (`@name`), a title
   before a name (`นาย`, `นาง`, `นางสาว`, `ด.ช.`, `ด.ญ.`, `Mr.`, `Dr.`) or a
   house number (`บ้านเลขที่ 12/3`).
+- **Transcription conventions:** tags or brackets, symbols that are read
+  aloud (`%`, `฿`, `+`), times with a colon, abbreviations with dots,
+  PAIYANNOI and hesitation sounds, as listed in
+  [transcription-guidelines.md](transcription-guidelines.md#checks). The
+  `notes` field is not checked.
 - **Coverage:** each English-density bucket must hold at least the given
   share of the prompts (10% by default).
 

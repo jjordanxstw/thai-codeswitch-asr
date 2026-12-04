@@ -6,8 +6,9 @@ Prompts are a JSON Lines file with one sentence per line, for example::
 
 :func:`check_prompts` validates the file, flags anything that looks like
 personal information (prompts must never contain any, see
-``docs/data-collection.md``) and checks that the prompts cover every
-English-density bucket. The rules are listed in ``docs/prompts.md``.
+``docs/data-collection.md``) or breaks the transcription conventions, and
+checks that the prompts cover every English-density bucket. The rules are
+listed in ``docs/prompts.md``.
 """
 
 from __future__ import annotations
@@ -19,6 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from thai_codeswitch_asr.conventions import find_convention_problems
 from thai_codeswitch_asr.jsonl import JsonlError, iter_jsonl
 from thai_codeswitch_asr.manifest import Issue
 from thai_codeswitch_asr.metrics import DensityBucket, english_density
@@ -207,6 +209,11 @@ def check_prompts(path: Path, *, min_share: float = 0.1) -> PromptCheckResult:
             first_line_by_text.setdefault(canonical, line)
             for finding in find_personal_information(prompt.text):
                 message = f"possible personal information ({finding.kind}): {finding.text!r}"
+                issues.append(Issue(path, line, message))
+            for problem in find_convention_problems(prompt.text):
+                message = (
+                    f"breaks the conventions ({problem.kind}): {problem.text!r}; {problem.advice}"
+                )
                 issues.append(Issue(path, line, message))
             prompts.append(prompt)
     except JsonlError as error:

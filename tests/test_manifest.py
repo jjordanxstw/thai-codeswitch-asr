@@ -110,6 +110,32 @@ class TestParseUtterance:
         assert len(problems_of(utterance(id="X", split="dev", source="tts"))) == 3
 
 
+class TestTranscriptConventions:
+    def test_clean_transcripts_pass(self) -> None:
+        assert problems_of(utterance(text="ประชุม 9 โมง เปิด Zoom นะ")) == []
+
+    @pytest.mark.parametrize(
+        ("text", "kind"),
+        [
+            ("[noise] ไป deploy", "tag or brackets"),
+            ("โต 50 % เลย", "symbol read aloud"),
+            ("เริ่ม 10:30", "time with a colon"),
+            ("เอ่อ ไป deploy", "hesitation"),
+        ],
+    )
+    def test_flags_text_that_breaks_the_conventions(self, text: str, kind: str) -> None:
+        (problem,) = problems_of(utterance(text=text))
+        assert problem.startswith(f"'text' breaks the conventions ({kind}): ")
+
+    def test_invalid_dataset_lists_the_line(self, tmp_path: Path) -> None:
+        manifest = write_jsonl(tmp_path / "manifest.jsonl", [utterance(text="ไป ก.ค. นี้")])
+        result = validate_dataset(manifest)
+        assert [str(issue) for issue in result.issues] == [
+            f"{manifest}:1: 'text' breaks the conventions (abbreviation with dots): 'ก.ค.'; "
+            "write what is said: Thai words in full, initialisms without dots"
+        ]
+
+
 class TestParseSpeaker:
     def test_full_record(self) -> None:
         record = {

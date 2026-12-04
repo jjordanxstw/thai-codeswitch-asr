@@ -162,6 +162,20 @@ class TestCheckPrompts:
         messages = [str(issue) for issue in check_prompts(path, min_share=0).issues]
         assert messages == [f"{path}:5: possible personal information (phone number): '0812345678'"]
 
+    def test_reports_text_that_breaks_the_conventions(self, tmp_path: Path) -> None:
+        records = [*BALANCED, {"id": "p_0005", "text": "ยอดขายโต 50% ใน Q3"}]
+        path = write_jsonl(tmp_path / "prompts.jsonl", records)
+        messages = [str(issue) for issue in check_prompts(path, min_share=0).issues]
+        assert messages == [
+            f"{path}:5: breaks the conventions (symbol read aloud): '%'; "
+            "write the word that is said, such as เปอร์เซ็นต์ or บาท"
+        ]
+
+    def test_reading_hints_are_not_checked(self, tmp_path: Path) -> None:
+        records = [*BALANCED, {"id": "p_0005", "text": "เปิด Zoom", "notes": "(อ่านว่า ซูม)"}]
+        path = write_jsonl(tmp_path / "prompts.jsonl", records)
+        assert check_prompts(path, min_share=0).ok
+
     def test_reports_missing_density_coverage(self, tmp_path: Path) -> None:
         path = write_jsonl(tmp_path / "prompts.jsonl", BALANCED[:3])
         messages = [issue.message for issue in check_prompts(path, min_share=0.1).issues]
