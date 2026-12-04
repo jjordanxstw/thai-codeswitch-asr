@@ -16,7 +16,7 @@ from thai_codeswitch_asr.align import EditCounts
 from thai_codeswitch_asr.metrics import TermCounts, UtteranceScore, english_terms
 from thai_codeswitch_asr.scoring import AggregateScore, CorpusScore
 
-__all__ = ["corpus_to_dict", "format_rate", "render_markdown"]
+__all__ = ["corpus_to_dict", "describe_run", "format_rate", "render_markdown"]
 
 
 def _edit_counts_to_dict(counts: EditCounts) -> dict[str, Any]:
@@ -93,6 +93,73 @@ def format_rate(rate: float | None) -> str:
     ('12.35%', 'n/a')
     """
     return "n/a" if rate is None else f"{rate:.2%}"
+
+
+def _short(revision: str) -> str:
+    return revision[:12] if len(revision) == 40 else revision
+
+
+def _model_line(backend: Mapping[str, Any]) -> str:
+    line = f"{backend.get('model', backend.get('type', 'unknown'))}"
+    revision, resolved = backend.get("revision"), backend.get("resolved_revision")
+    if revision:
+        line += f" at {_short(revision)}"
+        if resolved and resolved != revision:
+            line += f" (commit {_short(resolved)})"
+    return line
+
+
+def _dataset_line(dataset: Mapping[str, Any]) -> str:
+    if dataset.get("source") == "hub":
+        line = f"{dataset.get('repo_id')} at {dataset.get('revision')}"
+        if dataset.get("commit"):
+            line += f" (commit {_short(dataset['commit'])})"
+    else:
+        line = str(dataset.get("path"))
+    return f"{line}, split {dataset.get('split') or 'all'}"
+
+
+def describe_run(metadata: Mapping[str, Any]) -> dict[str, str]:
+    """Summarize the metadata of an ``evaluate`` results file for a report.
+
+    Returns labelled, human-readable lines; parts missing from the metadata
+    are left out.
+
+    >>> describe_run({"run": {"name": "tiny"}, "backend": {"model": "openai/whisper-tiny"}})
+    {'Run': 'tiny', 'Model': 'openai/whisper-tiny'}
+    """
+    lines: dict[str, str] = {}
+    run, backend = metadata.get("run", {}), metadata.get("backend", {})
+    runtime, dataset = metadata.get("runtime", {}), metadata.get("dataset")
+    if "name" in run:
+        lines["Run"] = str(run["name"])
+    if backend:
+        lines["Model"] = _model_line(backend)
+    if backend.get("decoding"):
+        decoding = backend["decoding"]
+        lines["Decoding"] = ", ".join(f"{key}={value}" for key, value in decoding.items())
+    if "device" in backend:
+        lines["Device"] = f"{backend['device']}, {backend.get('dtype', 'default precision')}"
+    if dataset:
+        lines["Dataset"] = _dataset_line(dataset)
+    if runtime.get("real_time_factor") is not None:
+        lines["Real-time factor"] = (
+            f"{runtime['real_time_factor']:.3f} ({runtime['transcribe_seconds']:.1f} s "
+            f"for {runtime['audio_seconds']:.1f} s of audio)"
+        )
+    config = metadata.get("config", {})
+    if config.get("path"):
+        lines["Config"] = f"{config['path']} (sha256 {str(config.get('sha256'))[:12]})"
+    if "tool" in metadata:
+        code = f"{metadata['tool']} {metadata.get('version', '')}".strip()
+        git = metadata.get("git")
+        if git:
+            code += f", commit {_short(git['commit'])}"
+            code += " with uncommitted changes" if git.get("dirty") else ""
+        lines["Code"] = code
+    if "created" in run:
+        lines["Created"] = str(run["created"])
+    return lines
 
 
 def _cell(text: str) -> str:
