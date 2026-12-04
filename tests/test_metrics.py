@@ -3,9 +3,11 @@ from hypothesis import given
 from hypothesis import strategies as st
 
 from thai_codeswitch_asr.metrics import (
+    DensityBucket,
     TermCounts,
     cer_units,
     character_error_rate,
+    english_density,
     english_term_recall,
     english_terms,
     match_terms,
@@ -165,6 +167,62 @@ class TestEnglishTermRecall:
         assert english_term_recall("ไปกินข้าว", "ไป eat ข้าว") is None
 
 
+class TestEnglishDensity:
+    def test_thai_only_is_zero(self) -> None:
+        assert english_density("ไปกินข้าวกัน") == 0.0
+
+    def test_english_only_is_one(self) -> None:
+        assert english_density("deploy to production") == 1.0
+
+    def test_counts_latin_letters_against_thai_characters(self) -> None:
+        # 6 Latin letters, 4 Thai characters (ก ่ อ น).
+        assert english_density("deploy ก่อน") == pytest.approx(6 / 10)
+
+    def test_ignores_digits_and_other_scripts(self) -> None:
+        # "gpt4" has 3 letters; "2" and "привет" are not counted.
+        assert english_density("ใช้ gpt4 2 รอบ привет") == pytest.approx(3 / 9)
+
+    def test_text_without_letters_is_zero(self) -> None:
+        assert english_density("") == 0.0
+        assert english_density("2026") == 0.0
+
+
+class TestDensityBucket:
+    @pytest.mark.parametrize(
+        ("density", "bucket"),
+        [
+            (0.0, DensityBucket.NONE),
+            (0.001, DensityBucket.LOW),
+            (0.2, DensityBucket.LOW),
+            (0.2001, DensityBucket.MEDIUM),
+            (0.5, DensityBucket.MEDIUM),
+            (0.5001, DensityBucket.HIGH),
+            (1.0, DensityBucket.HIGH),
+        ],
+    )
+    def test_boundaries(self, density: float, bucket: DensityBucket) -> None:
+        assert DensityBucket.of(density) is bucket
+
+    def test_boundaries_hold_for_computed_ratios(self) -> None:
+        # Exactly 20% and 50% English, computed by division.
+        assert DensityBucket.of(english_density("ab" + "ก" * 8)) is DensityBucket.LOW
+        assert DensityBucket.of(english_density("abc กขค")) is DensityBucket.MEDIUM
+
+    def test_labels_follow_the_readme(self) -> None:
+        assert [bucket.value for bucket in DensityBucket] == ["0%", "1-20%", "21-50%", ">50%"]
+
+    @given(st.floats(min_value=0.0, max_value=1.0))
+    def test_every_density_has_exactly_one_bucket(self, density: float) -> None:
+        bucket = DensityBucket.of(density)
+        bounds = {
+            DensityBucket.NONE: (density == 0.0),
+            DensityBucket.LOW: (0.0 < density <= 0.2),
+            DensityBucket.MEDIUM: (0.2 < density <= 0.5),
+            DensityBucket.HIGH: (density > 0.5),
+        }
+        assert [b for b, inside in bounds.items() if inside] == [bucket]
+
+
 class TestProperties:
     @given(st.text())
     def test_hypothesis_equal_to_reference_scores_zero(self, text: str) -> None:
@@ -191,6 +249,10 @@ class TestProperties:
     def test_all_terms_recalled_from_themselves(self, terms: list[str]) -> None:
         assert missed_terms(terms, terms) == []
         assert match_terms(terms, terms).matched == len(terms)
+
+    @given(st.text())
+    def test_density_is_a_share(self, text: str) -> None:
+        assert 0.0 <= english_density(normalize(text)) <= 1.0
 
     @given(st.text(min_size=1))
     def test_empty_hypothesis_scores_one(self, reference: str) -> None:
