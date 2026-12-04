@@ -20,5 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([ADR 0004](docs/adr/0004-text-normalization-rules.md)).
 - `tokens` module: splits text into Thai characters, English words and
   numbers, the units of the mixed error rate.
-- `docs/metrics.md`, the exact specification of normalization and
-  tokenization.
+- `align` module: Levenshtein alignment with substitution, deletion and
+  insertion counts, for scoring and error analysis.
+- `docs/metrics.md`, the exact specification of normalization,
+  tokenization and alignment.

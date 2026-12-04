@@ -128,3 +128,28 @@ units that the mixed error rate counts:
 
 Example: `ใช้ api 2 ตัว` gives `ใ`, `ช`, `้`, `api`, `2`, `ต`, `ั`, `ว`
 (eight tokens: six Thai, one Latin, one number).
+
+## 3. Alignment
+
+`thai_codeswitch_asr.align.align()` aligns the reference and hypothesis
+sequences with the Levenshtein algorithm. Every substitution, deletion and
+insertion costs 1, and a match costs 0. The result lists each aligned pair:
+
+| Operation | Meaning |
+|---|---|
+| match | The hypothesis has the reference item |
+| substitution | The hypothesis has a different item in its place |
+| deletion | The reference item is missing from the hypothesis |
+| insertion | The hypothesis has an extra item |
+
+When several alignments have the same minimum cost, the backtrace from the
+end of both sequences prefers a match or substitution, then a deletion, then
+an insertion, so results are deterministic. The totals do not depend on this
+choice; only which items are reported as errors can change.
+
+`EditCounts` holds the four counts. From them:
+
+- reference length N = matches + substitutions + deletions;
+- errors = substitutions + deletions + insertions;
+- error rate = errors / N. It is undefined (`None`) when N is 0, and it can
+  exceed 1 when there are many insertions.
