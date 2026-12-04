@@ -2,6 +2,7 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from thai_codeswitch_asr.align import EditCounts
 from thai_codeswitch_asr.metrics import (
     DensityBucket,
     TermCounts,
@@ -14,6 +15,7 @@ from thai_codeswitch_asr.metrics import (
     mer_units,
     missed_terms,
     mixed_error_rate,
+    score_utterance,
 )
 from thai_codeswitch_asr.normalize import normalize
 
@@ -221,6 +223,44 @@ class TestDensityBucket:
             DensityBucket.HIGH: (density > 0.5),
         }
         assert [b for b, inside in bounds.items() if inside] == [bucket]
+
+
+class TestScoreUtterance:
+    def test_combines_every_metric(self) -> None:
+        score = score_utterance("เดี๋ยว Deploy ขึ้น Production ก่อน", "เดี๋ยวดีพลอยขึ้น production ก่อน")
+        assert score.reference == "เดี๋ยว deploy ขึ้น production ก่อน"
+        assert score.hypothesis == "เดี๋ยวดีพลอยขึ้น production ก่อน"
+        # Reference: 14 Thai characters + 2 words; deploy -> ดีพลอย costs 6.
+        assert score.mer == EditCounts(matches=15, substitutions=1, insertions=5)
+        assert score.terms == TermCounts(reference_terms=2, hypothesis_terms=1, matched=1)
+        assert score.missed_terms == ("deploy",)
+        assert score.english_density == pytest.approx(16 / 30)
+        assert score.density_bucket is DensityBucket.HIGH
+
+    def test_cer_ignores_spaces(self) -> None:
+        score = score_utterance("set up ระบบ", "setup ระบบ")
+        assert score.cer == EditCounts(matches=9)
+        # MER counts words: "set up" -> "setup" is a substitution and a deletion.
+        assert score.mer.errors == 2
+
+    def test_empty_reference(self) -> None:
+        score = score_utterance("", "สวัสดี")
+        assert score.mer.error_rate is None
+        assert score.mer.insertions == len("สวัสดี")
+        assert score.terms.recall is None
+        assert score.density_bucket is DensityBucket.NONE
+
+    def test_matches_the_single_metric_functions(self) -> None:
+        reference, hypothesis = "ส่ง Email ให้ทีม QA", "ส่งอีเมลให้ทีม qa"
+        score = score_utterance(reference, hypothesis)
+        assert score.mer.error_rate == mixed_error_rate(reference, hypothesis)
+        assert score.cer.error_rate == character_error_rate(reference, hypothesis)
+        assert score.terms.recall == english_term_recall(reference, hypothesis)
+
+    def test_can_skip_normalization(self) -> None:
+        score = score_utterance("API", "api", normalizer=str)
+        assert score.reference == "API"
+        assert score.mer.substitutions == 1
 
 
 class TestProperties:
