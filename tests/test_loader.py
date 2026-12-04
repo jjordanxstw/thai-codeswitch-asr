@@ -9,6 +9,7 @@ import pytest
 from thai_codeswitch_asr.loader import (
     SAMPLING_RATE,
     DatasetError,
+    download_release,
     load_from_hub,
     load_local,
     require_pinned_revision,
@@ -138,3 +139,97 @@ class TestRequirePinnedRevision:
     def test_rejects_moving_names(self, revision: str) -> None:
         with pytest.raises(ValueError, match="can change over time"):
             require_pinned_revision(revision)
+
+
+COMMIT = "0123456789abcdef0123456789abcdef01234567"
+
+
+@pytest.fixture
+def fake_hub(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
+    """A fake huggingface_hub that copies matching files from a "remote" folder."""
+    remote = tmp_path / "remote"
+    cache = tmp_path / "cache" / "datasets--user--thai-cs" / "snapshots" / COMMIT
+    calls: list[dict[str, Any]] = []
+
+    def snapshot_download(repo_id: str, **kwargs: Any) -> str:
+        calls.append({"repo_id": repo_id, **kwargs})
+        for pattern in kwargs["allow_patterns"]:
+            source = remote / pattern
+            if source.exists():
+                target = cache / pattern
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(source.read_bytes())
+        cache.mkdir(parents=True, exist_ok=True)
+        return str(cache)
+
+    module = types.ModuleType("huggingface_hub")
+    module.snapshot_download = snapshot_download  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "huggingface_hub", module)
+    return types.SimpleNamespace(remote=remote, cache=cache, calls=calls)
+
+
+class TestDownloadRelease:
+    def test_downloads_the_manifest_then_the_audio_of_one_split(
+        self, fake_hub: types.SimpleNamespace
+    ) -> None:
+        records = [record(1, "test", "spk_aaaa"), record(2, "train", "spk_bbbb")]
+        write_release(fake_hub.remote, records, ["spk_aaaa", "spk_bbbb"])
+        dataset, commit = download_release(
+            "user/thai-cs", revision="v0.1.0", split=Split.TEST, token="t"
+        )
+        assert commit == COMMIT
+        assert dataset.root == fake_hub.cache
+        assert [utterance.id for utterance in dataset.utterances] == ["utt_0001"]
+        assert fake_hub.calls == [
+            {
+                "repo_id": "user/thai-cs",
+                "repo_type": "dataset",
+                "revision": "v0.1.0",
+                "allow_patterns": ["manifest.jsonl", "speakers.jsonl"],
+                "token": "t",
+            },
+            {
+                "repo_id": "user/thai-cs",
+                "repo_type": "dataset",
+                "revision": COMMIT,
+                "allow_patterns": ["audio/spk_aaaa/utt_0001.flac"],
+                "token": "t",
+            },
+        ]
+
+    def test_every_split_by_default(self, fake_hub: types.SimpleNamespace) -> None:
+        records = [record(2, "train", "spk_bbbb"), record(1, "test", "spk_aaaa")]
+        write_release(fake_hub.remote, records, None)
+        dataset, _ = download_release("user/thai-cs", revision=COMMIT)
+        assert len(dataset.utterances) == 2
+        assert fake_hub.calls[1]["allow_patterns"] == [
+            "audio/spk_aaaa/utt_0001.flac",
+            "audio/spk_bbbb/utt_0002.flac",
+        ]
+
+    def test_empty_split_downloads_no_audio(self, fake_hub: types.SimpleNamespace) -> None:
+        write_release(fake_hub.remote, [record(1, "train", "spk_aaaa")], None)
+        dataset, _ = download_release("user/thai-cs", revision=COMMIT, split=Split.TEST)
+        assert dataset.utterances == ()
+        assert len(fake_hub.calls) == 1
+
+    def test_invalid_release_downloads_no_audio(self, fake_hub: types.SimpleNamespace) -> None:
+        records = [record(1, "test", "spk_aaaa"), record(2, "train", "spk_aaaa")]
+        write_release(fake_hub.remote, records, None)
+        with pytest.raises(DatasetError, match="several splits"):
+            download_release("user/thai-cs", revision=COMMIT)
+        assert len(fake_hub.calls) == 1
+
+    def test_missing_manifest(self, fake_hub: types.SimpleNamespace) -> None:
+        with pytest.raises(FileNotFoundError):
+            download_release("user/thai-cs", revision=COMMIT)
+
+    def test_rejects_moving_revisions(self, fake_hub: types.SimpleNamespace) -> None:
+        with pytest.raises(ValueError, match="can change over time"):
+            download_release("user/thai-cs", revision="main")
+        assert fake_hub.calls == []
+
+    def test_explains_how_to_install_the_extra(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setitem(sys.modules, "huggingface_hub", None)
+        with pytest.raises(ImportError, match="needs the 'hub' or 'asr' extra"):
+            download_release("user/thai-cs", revision=COMMIT)
