@@ -36,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   [ADR 0006](docs/adr/0006-dataset-manifest-format.md)), the `manifest`
   module that validates it, and the `thai-codeswitch-asr validate-dataset`
   command.
+- Prompt sentence format (`docs/prompts.md`), the `prompts` module and the
+  `thai-codeswitch-asr check-prompts` command, which flags possible personal
+  information and checks English-density coverage before recording.
 - `docs/metrics.md`, the exact specification of normalization,
   tokenization, alignment, the metrics and corpus aggregation.
 

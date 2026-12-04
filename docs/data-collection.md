@@ -24,6 +24,8 @@ It must be followed before any audio is recorded.
 ## Personal information
 
 - Prompts never ask for names, phone numbers, addresses or ID numbers.
+  `thai-codeswitch-asr check-prompts` screens them before every session
+  ([prompts.md](prompts.md)).
 - Spontaneous speech is reviewed before release. Any personal information is
   cut out of the audio and the transcript.
 - Speakers are identified only by random IDs.
