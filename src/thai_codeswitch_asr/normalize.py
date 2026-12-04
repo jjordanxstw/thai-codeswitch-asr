@@ -16,7 +16,7 @@ import re
 import unicodedata
 from collections.abc import Callable
 
-from thai_codeswitch_asr._script import is_thai_character
+from thai_codeswitch_asr._script import is_decimal_point, is_thai_character
 
 __all__ = [
     "STEPS",
@@ -83,15 +83,6 @@ _DIGIT_GROUP_COMMA = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
 _WORD_INTERNAL_APOSTROPHE = re.compile(r"(?<=\w)['\N{RIGHT SINGLE QUOTATION MARK}](?=\w)")
 
 
-def _is_decimal_point(text: str, index: int) -> bool:
-    return (
-        text[index] == "."
-        and 0 < index < len(text) - 1
-        and text[index - 1].isdecimal()
-        and text[index + 1].isdecimal()
-    )
-
-
 def _is_word_character(char: str) -> bool:
     category = unicodedata.category(char)
     return category[0] in "LM" or category == "Nd"
@@ -118,7 +109,7 @@ def remove_punctuation(text: str) -> str:
     return "".join(
         char
         if char.isspace()
-        or _is_decimal_point(text, index)
+        or is_decimal_point(text, index)
         or (char != _PAIYANNOI and _is_word_character(char))
         else " "
         for index, char in enumerate(text)

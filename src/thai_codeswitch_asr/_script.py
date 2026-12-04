@@ -14,3 +14,13 @@ def is_thai_character(char: str) -> bool:
         "\N{THAI CHARACTER KO KAI}" <= char <= "\N{THAI CHARACTER PHINTHU}"
         or "\N{THAI CHARACTER SARA E}" <= char <= "\N{THAI CHARACTER YAMAKKAN}"
     )
+
+
+def is_decimal_point(text: str, index: int) -> bool:
+    """Return whether ``text[index]`` is a point between two digits, as in ``3.5``."""
+    return (
+        text[index] == "."
+        and 0 < index < len(text) - 1
+        and text[index - 1].isdecimal()
+        and text[index + 1].isdecimal()
+    )
