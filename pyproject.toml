@@ -19,6 +19,9 @@ classifiers = [
 ]
 dependencies = []
 
+[project.scripts]
+thai-codeswitch-asr = "thai_codeswitch_asr.cli:main"
+
 [project.urls]
 Repository = "https://github.com/jjordanxstw/thai-codeswitch-asr"
 

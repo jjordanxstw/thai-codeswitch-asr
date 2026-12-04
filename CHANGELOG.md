@@ -28,6 +28,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   ([ADR 0005](docs/adr/0005-measure-english-density-by-character-share.md)).
 - `scoring` module: corpus totals (total edits over total reference
   length), overall and per English-density bucket.
+- `thai-codeswitch-asr score` command (also `python -m thai_codeswitch_asr`):
+  scores a hypotheses JSONL file against a references JSONL file and writes
+  the results as JSON and as a Markdown report.
+- `jsonl` and `report` modules behind the command.
 - `docs/metrics.md`, the exact specification of normalization,
   tokenization, alignment, the metrics and corpus aggregation.
 

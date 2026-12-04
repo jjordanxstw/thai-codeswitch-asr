@@ -21,7 +21,8 @@ proposed ADRs in [adr/](adr/).
 | Normalize text | `normalize` | Raw transcript | Canonical transcript |
 | Score | `tokens`, `align`, `metrics`, `scoring` | Normalized reference and hypothesis | MER, CER, English-term recall and precision, English density |
 | Load data | `data` *(planned)* | Hugging Face dataset revision | 16 kHz audio and transcripts, speaker-disjoint splits |
-| Evaluate | `evaluate` *(planned)* | Model and dataset | Predictions (JSONL) and a metrics report |
+| Evaluate | `evaluate` *(planned)* | Model and dataset | Predictions (JSONL) |
+| Report | `jsonl`, `report`, `cli` | References and hypotheses (JSONL) | Results (JSON) and a Markdown report |
 | Fine-tune | `train` *(planned)* | Config file | LoRA adapter and training logs |
 
 ## Text normalization
