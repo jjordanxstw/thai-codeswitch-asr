@@ -10,7 +10,8 @@ code-switched speech, benchmarks existing models on it, fine-tunes a better
 one, and publishes the data and the model.
 
 > **Status:** early development. Text normalization and the metrics
-> (Phase 1) are done; the evaluation set ([Phase 2](#roadmap)) is next.
+> (Phase 1) are done. For the evaluation set ([Phase 2](#roadmap)), the
+> tooling is ready and recording has not started yet.
 
 ## Why
 
@@ -97,6 +98,19 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
 - [ ] **Phase 2 - Evaluation set:** recording protocol and consent form, the
       first hours of real speech, synthetic augmentation with TTS, dataset
       card, release on the Hugging Face Hub
+  - [x] Dataset manifest format and validation
+        ([docs/dataset-format.md](docs/dataset-format.md))
+  - [x] Prompt format with personal-information and English-density checks
+        ([docs/prompts.md](docs/prompts.md))
+  - [x] Consent form and dataset card templates
+        ([docs/templates/](docs/templates/))
+  - [x] Dataset loader for local folders and the Hugging Face Hub
+  - [ ] Decide the minimum speaker age, the dataset license and the data
+        controller; have the consent form reviewed
+  - [ ] Write prompts, then record, transcribe and review the first hours
+        of real speech
+  - [ ] Synthetic augmentation with TTS (training only) and the first Hub
+        release
 - [ ] **Phase 3 - Baselines:** benchmark open models (Whisper variants and
       Thai fine-tunes), results table and error analysis
 - [ ] **Phase 4 - Fine-tuning:** LoRA fine-tuning, ablations on data mix and
@@ -127,8 +141,10 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-Heavy dependencies (PyTorch, Transformers, PEFT) arrive as an optional
-dependency group in Phases 3 and 4, so the core library stays light.
+The core library has no runtime dependencies. Loading datasets from the
+Hugging Face Hub needs the optional `hub` extra (`uv sync --extra hub`), which
+CI does not install. Heavy dependencies (PyTorch, Transformers, PEFT) arrive
+as optional extras in Phases 3 and 4.
 
 ## Data and ethics
 
