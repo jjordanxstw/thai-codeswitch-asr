@@ -31,7 +31,7 @@ The manifest also works directly as the references file of
 |---|---|---|
 | `id` | yes | 1-64 characters: lower-case letters, digits, `_` and `-`; unique |
 | `audio` | yes | Relative path inside the dataset, with `/`; no `..`; ends in `.flac`, `.wav`, `.mp3`, `.ogg` or `.opus` |
-| `text` | yes | The transcript, following the [transcription guidelines](transcription-guidelines.md); not empty after normalization |
+| `text` | yes | The transcript, following the [transcription guidelines](transcription-guidelines.md); not empty after normalization, and free of the written forms they rule out (tags, symbols read aloud, times with a colon, abbreviations with dots, PAIYANNOI, hesitation sounds) |
 | `speaker_id` | yes | `spk_` followed by 4-32 random hexadecimal digits; never derived from a name |
 | `split` | yes | `train`, `validation` or `test` |
 | `source` | yes | `read`, `spontaneous` or `synthetic` |

@@ -86,6 +86,8 @@ transcript uses the same form.
   (not `A.P.I.` or `เอพีไอ`).
 - Write what the speaker said, not the grammatical form. If a speaker says
   "two server", write `2 server`, not `2 servers`.
+- Names made of symbols are written as they are said: `C plus plus`,
+  `C sharp` (normalization would turn both `C++` and `C#` into `c`).
 - Words from other languages written in Latin script, such as brand names
   (`Toyota`, `Zara`), follow the same rules as English. The metrics treat
   every Latin-script word as English.
@@ -204,11 +206,26 @@ placeholder: a placeholder would be scored as words. See
 
 ## Checks
 
-- `thai-codeswitch-asr validate-dataset` checks that every transcript is a
-  non-empty string after normalization.
-- The same conventions apply to prompts ([prompts.md](prompts.md)), so that
-  read-speech transcripts usually need no changes beyond what the speaker
-  actually said.
+`thai-codeswitch-asr validate-dataset` checks that every transcript is a
+non-empty string after normalization, and flags the written forms these
+guidelines rule out:
+
+| Check | Example | Fix |
+|---|---|---|
+| Tag or brackets | `[noise]`, `(หัวเราะ)` | Write only the words that were said |
+| Symbol read aloud | `50%`, `฿100`, `C++`, `R&D` | Write the word: `50 เปอร์เซ็นต์`, `100 บาท` |
+| Time with a colon | `10:30` | `10 โมงครึ่ง` |
+| Abbreviation with dots | `ก.ค.`, `10.30 น.`, `U.S.` | Thai words in full, initialisms without dots |
+| PAIYANNOI | `ฯลฯ`, `กรุงเทพฯ` | `และอื่น ๆ`, `กรุงเทพ` |
+| Hesitation written as a word | `เอ่อ`, `อืม`, `um` | Leave it out |
+
+The checks cannot judge everything: the script of an English word, numbers
+written as words, fillers inside Thai words and unclear speech still need a
+person.
+
+- The same conventions apply to prompts, and `check-prompts` runs the same
+  checks ([prompts.md](prompts.md)), so that read-speech transcripts usually
+  need no changes beyond what the speaker actually said.
 - A second person should check every test-split transcript against its
   audio before release.
 

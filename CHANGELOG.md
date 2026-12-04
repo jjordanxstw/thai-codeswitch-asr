@@ -49,6 +49,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Transcription guidelines for code-switched speech: English terms,
   loanwords, numbers, fillers, unclear speech and abbreviations
   (`docs/transcription-guidelines.md`).
+- `conventions` module: `validate-dataset` and `check-prompts` flag tags,
+  symbols read aloud, times with a colon, abbreviations with dots,
+  PAIYANNOI and hesitation sounds in transcripts and prompts.
 - `loader` module: loads a validated local release, or a dataset from the
   Hugging Face Hub at an exact revision through the optional `hub` extra.
 - Optional `asr` extra with PyTorch (CPU build through uv), Transformers,
