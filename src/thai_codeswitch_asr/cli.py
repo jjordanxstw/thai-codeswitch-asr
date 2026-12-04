@@ -12,7 +12,7 @@ import hashlib
 import io
 import json
 import sys
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -68,6 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument(
         "--text-field", default="text", help="name of the text field (default: text)"
     )
+    score.set_defaults(handler=_run_score)
     return parser
 
 
@@ -145,13 +146,14 @@ def _use_safe_output() -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command-line tool and return its exit code.
 
-    Returns 0 on success and 1 when the input cannot be scored. Invalid
-    arguments make :mod:`argparse` exit with code 2.
+    Returns 0 on success and 1 when the input is invalid. Invalid arguments
+    make :mod:`argparse` exit with code 2.
     """
     _use_safe_output()
     args = build_parser().parse_args(argv)
+    handler: Callable[[argparse.Namespace], int] = args.handler
     try:
-        return _run_score(args)
+        return handler(args)
     except (InputError, JsonlError, OSError) as error:
         print(f"{PROGRAM}: error: {error}", file=sys.stderr)
         return 1
