@@ -66,7 +66,13 @@ BackendFactory = Callable[[Mapping[str, Any], int], AsrBackend]
 """Creates a backend from its config table and a random seed."""
 
 
-BACKENDS: dict[str, BackendFactory] = {}
+def _create_whisper(options: Mapping[str, Any], seed: int) -> AsrBackend:
+    from thai_codeswitch_asr.backends.whisper import WhisperBackend
+
+    return WhisperBackend.from_options(options, seed=seed)
+
+
+BACKENDS: dict[str, BackendFactory] = {"whisper": _create_whisper}
 """Backend factories by the ``type`` used in the ``[backend]`` table."""
 
 
