@@ -29,6 +29,7 @@ from thai_codeswitch_asr.tokens import TokenKind, tokenize
 
 __all__ = [
     "DensityBucket",
+    "Normalizer",
     "TermCounts",
     "UtteranceScore",
     "cer_units",
@@ -44,6 +45,7 @@ __all__ = [
 ]
 
 Normalizer = Callable[[str], str]
+"""A function that turns raw text into canonical text, such as :func:`normalize`."""
 
 
 def mer_units(text: str) -> list[str]:

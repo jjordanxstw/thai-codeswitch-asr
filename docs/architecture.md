@@ -19,7 +19,7 @@ proposed ADRs in [adr/](adr/).
 | Step | Module | Input | Output |
 |---|---|---|---|
 | Normalize text | `normalize` | Raw transcript | Canonical transcript |
-| Score | `tokens`, `align`, `metrics` | Normalized reference and hypothesis | MER, CER, English-term recall and precision, English density |
+| Score | `tokens`, `align`, `metrics`, `scoring` | Normalized reference and hypothesis | MER, CER, English-term recall and precision, English density |
 | Load data | `data` *(planned)* | Hugging Face dataset revision | 16 kHz audio and transcripts, speaker-disjoint splits |
 | Evaluate | `evaluate` *(planned)* | Model and dataset | Predictions (JSONL) and a metrics report |
 | Fine-tune | `train` *(planned)* | Config file | LoRA adapter and training logs |
@@ -52,6 +52,8 @@ Scoring follows [ADR 0002](adr/0002-mixed-error-rate-as-primary-metric.md):
 - `metrics` computes MER, CER, English-term recall and precision, and the
   English density of each reference
   ([ADR 0005](adr/0005-measure-english-density-by-character-share.md)).
+- `scoring` adds up the counts over a corpus, overall and per density
+  bucket: total edits divided by total reference length.
 
 Every rule is specified in [metrics.md](metrics.md).
 

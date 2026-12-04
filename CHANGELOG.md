@@ -26,8 +26,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   English-term recall and precision, English density and density buckets,
   and `score_utterance()` to compute them all
   ([ADR 0005](docs/adr/0005-measure-english-density-by-character-share.md)).
+- `scoring` module: corpus totals (total edits over total reference
+  length), overall and per English-density bucket.
 - `docs/metrics.md`, the exact specification of normalization,
-  tokenization, alignment and the metrics.
+  tokenization, alignment, the metrics and corpus aggregation.
 
 ### Changed
 
