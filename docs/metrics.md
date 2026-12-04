@@ -208,7 +208,7 @@ the report lists them for error analysis.
 
 If the normalized reference has no tokens, MER, CER and recall are
 undefined (`None` in Python, `null` in JSON). Insertions in such an
-utterance still count towards corpus totals.
+utterance still count towards the corpus totals (section 6).
 
 ## 5. English density
 
@@ -232,3 +232,26 @@ Each utterance falls into one bucket:
 | `1-20%` | above 0, up to and including 0.2 |
 | `21-50%` | above 0.2, up to and including 0.5 |
 | `>50%` | above 0.5 |
+
+## 6. Corpus aggregation
+
+`thai_codeswitch_asr.scoring.score_corpus()` scores a list of
+`(utterance ID, reference, hypothesis)` triples. Corpus metrics add up the
+counts of every utterance first, then divide:
+
+```text
+corpus MER    = sum of MER errors over all utterances / sum of reference tokens
+corpus CER    = sum of CER errors / sum of reference characters
+corpus recall = sum of matched terms / sum of English reference terms
+```
+
+They are **not** the mean of the per-utterance rates, which would let a
+one-word utterance weigh as much as a long one. For example, one error in a
+one-token utterance and no errors in a ten-token utterance give a corpus MER
+of 1/11, not 0.5.
+
+The same totals are computed for each English-density bucket (section 5),
+grouping utterances by the density of their reference. Every bucket is
+reported, even when it is empty, and the bucket totals add up to the overall
+totals. Utterances with an empty reference are counted separately as
+`empty_references`; their insertions count towards the totals.
