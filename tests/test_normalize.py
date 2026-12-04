@@ -106,6 +106,7 @@ SARA_II = "\N{THAI CHARACTER SARA II}"
 SARA_I = "\N{THAI CHARACTER SARA I}"
 NIKHAHIT = "\N{THAI CHARACTER NIKHAHIT}"
 THANTHAKHAT = "\N{THAI CHARACTER THANTHAKHAT}"
+PHINTHU = "\N{THAI CHARACTER PHINTHU}"
 
 # Text drawn mostly from the Thai block, so property tests reach the Thai rules.
 thai_heavy_text = st.text(
@@ -162,6 +163,12 @@ class TestFixThaiTypingErrors:
     def test_leaves_correct_spelling_unchanged(self, word: str) -> None:
         assert fix_thai_typing_errors(word) == word
 
+    def test_keeps_marks_in_canonical_order_after_moving_them(self) -> None:
+        # Moving MAI EK after SARA I puts it before PHINTHU, which has a lower
+        # combining class, so NFC has to reorder the pair.
+        typed = "ท" + MAI_EK + SARA_I + PHINTHU
+        assert fix_thai_typing_errors(typed) == "ท" + SARA_I + PHINTHU + MAI_EK
+
     def test_leaves_latin_text_unchanged(self) -> None:
         assert fix_thai_typing_errors("deploy production") == "deploy production"
 
@@ -173,6 +180,10 @@ class TestFixThaiTypingErrors:
     @given(thai_heavy_text)
     def test_never_makes_text_longer(self, text: str) -> None:
         assert len(fix_thai_typing_errors(text)) <= len(text)
+
+    @given(thai_heavy_text)
+    def test_output_is_nfc(self, text: str) -> None:
+        assert unicodedata.is_normalized("NFC", fix_thai_typing_errors(text))
 
 
 class TestNormalizePipeline:
