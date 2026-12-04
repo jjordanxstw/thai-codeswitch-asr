@@ -22,5 +22,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   numbers, the units of the mixed error rate.
 - `align` module: Levenshtein alignment with substitution, deletion and
   insertion counts, for scoring and error analysis.
+- `metrics` module: mixed error rate (MER), character error rate (CER),
+  English-term recall and precision, English density and density buckets,
+  and `score_utterance()` to compute them all
+  ([ADR 0005](docs/adr/0005-measure-english-density-by-character-share.md)).
 - `docs/metrics.md`, the exact specification of normalization,
-  tokenization and alignment.
+  tokenization, alignment and the metrics.
+
+### Changed
+
+- [ADR 0002](docs/adr/0002-mixed-error-rate-as-primary-metric.md) (mixed
+  error rate as the primary metric) is accepted.

@@ -1,6 +1,6 @@
 # 2. Mixed error rate as the primary metric
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-04
 
 ## Context
@@ -44,3 +44,19 @@ English terms.
 - Results are comparable across models no matter how they segment Thai.
 - English-term recall needs a reliable way to find English words in the
   reference, which canonical Latin-script transcripts make simple.
+
+## Implementation notes
+
+Accepted with Phase 1, which implements MER, CER and English-term recall as
+specified in [metrics.md](../metrics.md):
+
+- CER ignores whitespace, because Thai spacing varies between annotators
+  and models ([ADR 0004](0004-text-normalization-rules.md)).
+- English-term recall matches terms regardless of order, and each
+  occurrence counts once. English-term precision is reported next to it,
+  so a model cannot raise recall by writing Thai words in Latin script.
+- English density is defined in
+  [ADR 0005](0005-measure-english-density-by-character-share.md).
+- WER with a fixed Thai segmenter is not implemented yet. It will be added
+  in an optional dependency group when results are compared with other
+  Thai benchmarks.
