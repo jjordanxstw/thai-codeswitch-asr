@@ -1,17 +1,37 @@
-"""Reading options from config tables, with clear errors.
+"""Run configs, and reading options from config tables with clear errors.
 
-Evaluation runs are configured with TOML files (see ``docs/evaluation.md``).
-:class:`Options` reads one table of such a file, checks the type of every
-value and rejects keys nobody asked for, so a misspelled option is an error
-instead of being silently ignored.
+Each evaluation run is configured with a TOML file, committed to git (see
+``docs/evaluation.md``)::
+
+    name = "whisper-small"
+    batch_size = 8
+    seed = 0
+
+    [backend]
+    type = "whisper"
+    model = "openai/whisper-small"
+    revision = "973afd24965f72e36ca33b3055d56a652f456b4d"
+
+:func:`load_run_config` reads such a file. :class:`Options` reads one table,
+checks the type of every value and rejects keys nobody asked for, so a
+misspelled option is an error instead of being silently ignored. The
+``[backend]`` table is checked by the backend it names.
 """
 
 from __future__ import annotations
 
+import hashlib
+import re
+import tomllib
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from types import MappingProxyType
 from typing import Any
 
-__all__ = ["ConfigError", "Options"]
+__all__ = ["ConfigError", "Options", "RunConfig", "load_run_config", "parse_run_config"]
+
+_RUN_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 
 
 class ConfigError(ValueError):
@@ -68,6 +88,13 @@ class Options:
             return default
         return self._check_integer(key, value, minimum)
 
+    def table(self, key: str) -> dict[str, Any]:
+        """Return a required sub-table, such as ``[backend]``."""
+        value = self._get(key)
+        if not isinstance(value, dict):
+            raise self._invalid(key, "must be a table", value)
+        return value
+
     def optional_integer(self, key: str, *, minimum: int | None = None) -> int | None:
         """Return an integer of at least ``minimum``, or ``None`` if the key is absent."""
         value = self._get(key)
@@ -89,3 +116,65 @@ class Options:
         if unknown:
             names = ", ".join(repr(key) for key in unknown)
             raise ConfigError(f"{self._where}: unknown option {names}")
+
+
+@dataclass(frozen=True)
+class RunConfig:
+    """One evaluation run: a name, a backend and how to run it."""
+
+    name: str
+    """Short name used in reports and as the default output folder."""
+    backend: Mapping[str, Any]
+    """The ``[backend]`` table, including its ``type``."""
+    batch_size: int = 8
+    """Number of clips passed to the backend at once."""
+    seed: int = 0
+    path: Path | None = field(default=None, compare=False)
+    """The file the config was read from, if any."""
+    sha256: str | None = field(default=None, compare=False)
+    """SHA-256 of that file, recorded with the results."""
+
+    def to_dict(self) -> dict[str, Any]:
+        """Return the settings as a JSON-serializable dictionary."""
+        return {
+            "name": self.name,
+            "batch_size": self.batch_size,
+            "seed": self.seed,
+            "backend": dict(self.backend),
+        }
+
+
+def parse_run_config(table: Mapping[str, Any]) -> RunConfig:
+    """Validate the top level of a run config.
+
+    >>> config = parse_run_config({"name": "tiny", "backend": {"type": "whisper"}})
+    >>> config.name, config.batch_size, config.seed, config.backend["type"]
+    ('tiny', 8, 0, 'whisper')
+    """
+    options = Options(table, "config")
+    name = options.string("name")
+    if not _RUN_NAME.fullmatch(name):
+        raise ConfigError("config: 'name' must be 1-64 lower-case letters, digits, '.', '_' or '-'")
+    batch_size = options.integer("batch_size", default=8, minimum=1)
+    seed = options.integer("seed", default=0, minimum=0)
+    backend = options.table("backend")
+    options.finish()
+    return RunConfig(name=name, backend=MappingProxyType(backend), batch_size=batch_size, seed=seed)
+
+
+def load_run_config(path: Path) -> RunConfig:
+    """Read and validate a run config file (UTF-8 TOML).
+
+    Raises :class:`ConfigError` for invalid TOML or settings, and
+    :class:`OSError` if the file cannot be read.
+    """
+    data = path.read_bytes()
+    try:
+        table = tomllib.loads(data.decode("utf-8"))
+    except (UnicodeDecodeError, tomllib.TOMLDecodeError) as error:
+        raise ConfigError(f"{path}: not a valid UTF-8 TOML file: {error}") from error
+    try:
+        config = parse_run_config(table)
+    except ConfigError as error:
+        raise ConfigError(f"{path}: {error}") from error
+    return replace(config, path=path, sha256=hashlib.sha256(data).hexdigest())
