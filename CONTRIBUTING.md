@@ -68,6 +68,14 @@ uv run mypy
 uv run pytest
 ```
 
+If you changed the evaluation code, the backends or the dependencies, also
+run the smoke test, which downloads a tiny Whisper model:
+
+```bash
+uv sync --extra asr
+uv run pytest -m asr
+```
+
 Never commit audio, datasets or model weights. See
 [docs/data-collection.md](docs/data-collection.md).
 
