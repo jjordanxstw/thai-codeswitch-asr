@@ -7,6 +7,8 @@
   speakers file and summarizes each split.
 - ``thai-codeswitch-asr check-prompts`` checks prompt sentences for
   personal information and English-density coverage before recording.
+- ``thai-codeswitch-asr evaluate`` runs a speech recognition model over a
+  dataset, scores it and records everything needed to reproduce the run.
 """
 
 from __future__ import annotations
@@ -22,13 +24,29 @@ from pathlib import Path
 from typing import Any
 
 from thai_codeswitch_asr import __version__
+from thai_codeswitch_asr.audio import AudioError
+from thai_codeswitch_asr.config import ConfigError, load_run_config
+from thai_codeswitch_asr.evaluate import (
+    HYPOTHESES_FILE,
+    REPORT_FILE,
+    RESULTS_FILE,
+    EvaluationError,
+    describe_dataset,
+    evaluate,
+)
 from thai_codeswitch_asr.jsonl import JsonlError, read_transcripts
+from thai_codeswitch_asr.loader import (
+    DatasetError,
+    download_release,
+    load_local,
+    require_pinned_revision,
+)
 from thai_codeswitch_asr.manifest import Split, Utterance, validate_dataset
 from thai_codeswitch_asr.metrics import DensityBucket, english_density
 from thai_codeswitch_asr.normalize import normalize
 from thai_codeswitch_asr.prompts import check_prompts
 from thai_codeswitch_asr.report import corpus_to_dict, format_rate, render_markdown
-from thai_codeswitch_asr.scoring import CorpusScore, score_corpus
+from thai_codeswitch_asr.scoring import AggregateScore, CorpusScore, score_corpus
 
 __all__ = ["build_parser", "main"]
 
@@ -109,6 +127,39 @@ def build_parser() -> argparse.ArgumentParser:
         help="minimum share of prompts in each English-density bucket (default: 0.1)",
     )
     prompts.set_defaults(handler=_run_check_prompts)
+
+    evaluation = commands.add_parser(
+        "evaluate",
+        help="run a speech recognition model over a dataset and score it",
+        description=(
+            "Transcribe a dataset release with the model that a run config names, score "
+            "the transcripts and write hypotheses.jsonl, results.json and report.md. "
+            "Running a model needs the 'asr' extra. See docs/evaluation.md."
+        ),
+    )
+    evaluation.add_argument("config", type=Path, help="run config file (TOML)")
+    source = evaluation.add_mutually_exclusive_group(required=True)
+    source.add_argument("--dataset", type=Path, metavar="DIR", help="local dataset release folder")
+    source.add_argument("--hub", metavar="REPO_ID", help="Hugging Face dataset repository")
+    evaluation.add_argument(
+        "--revision", help="commit hash or tag of the Hub dataset (required with --hub)"
+    )
+    evaluation.add_argument(
+        "--split",
+        choices=[split.value for split in Split],
+        default=Split.TEST.value,
+        help="split to evaluate (default: test)",
+    )
+    evaluation.add_argument(
+        "--output-dir",
+        type=Path,
+        metavar="DIR",
+        help="folder for the output files (default: outputs/<run name>)",
+    )
+    evaluation.add_argument(
+        "--limit", type=int, metavar="N", help="evaluate only the first N utterances"
+    )
+    evaluation.set_defaults(handler=_run_evaluate)
     return parser
 
 
@@ -168,12 +219,15 @@ def _run_score(args: argparse.Namespace) -> int:
             "Missing hypotheses": missing,
         }
         _write_text(args.markdown, render_markdown(corpus, metadata=summary, top=args.top))
-    overall = corpus.overall
-    print(f"utterances: {overall.utterances} (missing hypotheses: {missing})")
+    print(f"utterances: {corpus.overall.utterances} (missing hypotheses: {missing})")
+    _print_rates(corpus.overall)
+    return 0
+
+
+def _print_rates(overall: AggregateScore) -> None:
     print(f"MER: {format_rate(overall.mer.error_rate)}")
     print(f"CER: {format_rate(overall.cer.error_rate)}")
     print(f"English-term recall: {format_rate(overall.terms.recall)}")
-    return 0
 
 
 def _split_summary(utterances: Sequence[Utterance]) -> list[str]:
@@ -224,6 +278,51 @@ def _run_check_prompts(args: argparse.Namespace) -> int:
     return 0
 
 
+def _print_progress(done: int, total: int) -> None:
+    print(f"transcribed {done}/{total} utterances", file=sys.stderr)
+
+
+def _run_evaluate(args: argparse.Namespace) -> int:
+    if args.limit is not None and args.limit < 1:
+        raise InputError("--limit must be at least 1")
+    if args.hub is not None and args.revision is None:
+        raise InputError("--revision is required with --hub")
+    if args.hub is None and args.revision is not None:
+        raise InputError("--revision only applies to --hub")
+    config = load_run_config(args.config)
+    split = Split(args.split)
+    if args.hub is not None:
+        try:
+            require_pinned_revision(args.revision)
+        except ValueError as error:
+            raise InputError(f"--revision: {error}") from error
+        dataset, commit = download_release(args.hub, revision=args.revision, split=split)
+        hub = {"repo_id": args.hub, "revision": args.revision, "commit": commit}
+        info = describe_dataset(dataset, split=split, hub=hub)
+    else:
+        dataset = load_local(args.dataset, split=split)
+        info = describe_dataset(dataset, split=split)
+    output_dir: Path = args.output_dir or Path("outputs") / config.name
+    result = evaluate(
+        config,
+        dataset,
+        output_dir=output_dir,
+        dataset_info=info,
+        limit=args.limit,
+        progress=_print_progress,
+    )
+    runtime = result.runtime
+    print(f"{config.name}: {runtime.utterances} utterances from the {split} split")
+    _print_rates(result.corpus.overall)
+    factor = runtime.real_time_factor
+    print(
+        f"real-time factor: {'n/a' if factor is None else f'{factor:.3f}'} "
+        f"({runtime.transcribe_seconds:.1f} s for {runtime.audio_seconds:.1f} s of audio)"
+    )
+    print(f"wrote {HYPOTHESES_FILE}, {RESULTS_FILE} and {REPORT_FILE} to {output_dir.as_posix()}")
+    return 0
+
+
 def _use_safe_output() -> None:
     """Escape characters the console cannot show instead of crashing on them."""
     for stream in (sys.stdout, sys.stderr):
@@ -234,14 +333,24 @@ def _use_safe_output() -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command-line tool and return its exit code.
 
-    Returns 0 on success and 1 when the input is invalid. Invalid arguments
-    make :mod:`argparse` exit with code 2.
+    Returns 0 on success and 1 when the input is invalid or an optional
+    dependency is missing. Invalid arguments make :mod:`argparse` exit with
+    code 2.
     """
     _use_safe_output()
     args = build_parser().parse_args(argv)
     handler: Callable[[argparse.Namespace], int] = args.handler
     try:
         return handler(args)
-    except (InputError, JsonlError, OSError) as error:
+    except (
+        AudioError,
+        ConfigError,
+        DatasetError,
+        EvaluationError,
+        ImportError,
+        InputError,
+        JsonlError,
+        OSError,
+    ) as error:
         print(f"{PROGRAM}: error: {error}", file=sys.stderr)
         return 1

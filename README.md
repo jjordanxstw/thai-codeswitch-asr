@@ -11,7 +11,9 @@ one, and publishes the data and the model.
 
 > **Status:** early development. Text normalization and the metrics
 > (Phase 1) are done. For the evaluation set ([Phase 2](#roadmap)), the
-> tooling is ready and recording has not started yet.
+> tooling is ready and recording has not started yet. The benchmark harness
+> for Phase 3 is ready; no results are published until the evaluation set
+> exists.
 
 ## Why
 
@@ -79,6 +81,18 @@ writes a Markdown report with a breakdown by English density, the
 utterances with the highest MER and the most often missed English terms.
 Run `uv run thai-codeswitch-asr score --help` for all options.
 
+To benchmark a model, describe the run in a config file and point it at a
+dataset release. This needs the optional `asr` extra (`uv sync --extra asr`):
+
+```bash
+uv run thai-codeswitch-asr evaluate configs/baselines/whisper-small.toml --dataset data/release
+```
+
+The command transcribes the test split, scores it and writes the
+hypotheses, a results JSON file with everything needed to reproduce the run
+(config, model and dataset revisions, decoding options, code commit,
+runtime) and a Markdown report. See [docs/evaluation.md](docs/evaluation.md).
+
 The same is available from Python:
 
 ```python
@@ -115,6 +129,11 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
         release
 - [ ] **Phase 3 - Baselines:** benchmark open models (Whisper variants and
       Thai fine-tunes), results table and error analysis
+  - [x] Evaluation harness with a Whisper backend, and pinned configs for
+        Whisper variants and Thai fine-tunes
+        ([docs/evaluation.md](docs/evaluation.md))
+  - [ ] Run the baselines on the first evaluation set release and publish
+        the results table (needs Phase 2)
 - [ ] **Phase 4 - Fine-tuning:** LoRA fine-tuning, ablations on data mix and
       synthetic share, experiment tracking
 - [ ] **Phase 5 - Release:** model and model card on the Hub, a write-up of
@@ -123,13 +142,14 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
 ## Repository layout
 
 ```text
-src/thai_codeswitch_asr/   Library code: normalization, metrics, reports and the CLI
+src/thai_codeswitch_asr/   Library code: normalization, metrics, data, evaluation, reports and the CLI
+configs/                   Run configs for evaluations (one TOML file per run)
 tests/                     Unit tests
 docs/                      Architecture, metrics specification, data policy, decision records
 ```
 
-Folders for experiment configs, pipeline scripts and reports are added in the
-phase that needs them. See [docs/architecture.md](docs/architecture.md).
+Folders for pipeline scripts and published reports are added in the phase
+that needs them. See [docs/architecture.md](docs/architecture.md).
 
 ## Development
 

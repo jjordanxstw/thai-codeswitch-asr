@@ -25,7 +25,7 @@ proposed ADRs in [adr/](adr/).
 | Load data | `loader` | Local release or Hugging Face dataset revision | Validated utterances, or a dataset with 16 kHz audio |
 | Decode audio | `audio` | Audio files | 16 kHz mono clips |
 | Transcribe | `backends` | Clips and a model config | Transcripts, and a description of the model and decoding |
-| Evaluate | `evaluate` *(planned)* | Model and dataset | Predictions (JSONL) |
+| Evaluate | `config`, `evaluate`, `cli` | Run config and dataset release | Hypotheses (JSONL), results (JSON) and a Markdown report |
 | Report | `jsonl`, `report`, `cli` | References and hypotheses (JSONL) | Results (JSON) and a Markdown report |
 | Fine-tune | `train` *(planned)* | Config file | LoRA adapter and training logs |
 
@@ -75,15 +75,20 @@ command ([dataset-format.md](dataset-format.md),
   it is an error.
 - Each split reports its English-density distribution.
 
-## Experiments *(planned)*
+## Experiments
 
-- One config file per experiment, committed to git.
-- Results are written as JSON next to the config and summarised in a Markdown
-  report.
+- One TOML config per run, committed to git under `configs/`
+  ([ADR 0008](adr/0008-evaluation-runs-and-result-files.md)).
+- `evaluate` writes hypotheses, a results JSON file with the provenance of
+  the run, and a Markdown report to `outputs/<run name>/`
+  ([evaluation.md](evaluation.md)).
+- Models run behind a small backend interface, so new model families do not
+  change the metrics or reports
+  ([ADR 0007](adr/0007-pluggable-speech-recognition-backends.md)).
 - Experiment tracking can be added with Weights & Biases or MLflow; the JSON
   results stay the source of truth.
-- LoRA keeps fine-tuning within a single 16-24 GB GPU (for example a cloud
-  notebook or a rented GPU).
+- *(planned)* LoRA keeps fine-tuning within a single 16-24 GB GPU (for
+  example a cloud notebook or a rented GPU).
 
 ## Storage
 

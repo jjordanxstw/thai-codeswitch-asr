@@ -57,7 +57,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   long clips decoded on their own.
 - `audio` module: decodes FLAC, WAV, MP3, Ogg and Opus files into 16 kHz
   mono clips.
-- `config` module: strict, typed reading of config tables.
+- `config` module: strict, typed reading of config tables, and run configs
+  read from TOML files.
+- `evaluate` module and `thai-codeswitch-asr evaluate` command: run a
+  backend over a local or Hub dataset release and write hypotheses, a
+  results JSON file with the provenance of the run, and a Markdown report
+  ([ADR 0008](docs/adr/0008-evaluation-runs-and-result-files.md),
+  `docs/evaluation.md`).
+- `loader.download_release`: downloads a release from a Hugging Face
+  dataset repository at a pinned revision, validates it, then downloads the
+  audio of one split.
+- Baseline run configs for Whisper small, medium, large-v3 and
+  large-v3-turbo and three Thai fine-tunes, each pinned to a commit
+  (`configs/baselines/`).
 - `docs/metrics.md`, the exact specification of normalization,
   tokenization, alignment, the metrics and corpus aggregation.
 
