@@ -154,3 +154,74 @@ class TestArguments:
             runpy.run_module("thai_codeswitch_asr", run_name="__main__")
         assert exit_info.value.code == 0
         assert __version__ in capsys.readouterr().out
+
+
+def manifest_record(index: int, split: str, speaker: str, **extra: object) -> dict[str, object]:
+    return {
+        "id": f"utt_{index:04d}",
+        "audio": f"audio/{speaker}/utt_{index:04d}.flac",
+        "text": "เดี๋ยว deploy ก่อน" if index % 2 else "ไปกินข้าว",
+        "speaker_id": speaker,
+        "split": split,
+        "source": "spontaneous",
+        **extra,
+    }
+
+
+class TestValidateDataset:
+    def test_valid_dataset_prints_a_summary(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        records = [
+            manifest_record(1, "test", "spk_aaaa", duration_seconds=1800),
+            manifest_record(2, "test", "spk_aaaa", duration_seconds=1800),
+            manifest_record(3, "train", "spk_bbbb"),
+        ]
+        manifest = tmp_path / "manifest.jsonl"
+        manifest.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+        speakers = tmp_path / "speakers.jsonl"
+        speakers.write_text('{"speaker_id": "spk_aaaa"}\n{"speaker_id": "spk_bbbb"}\n')
+        arguments = ["validate-dataset", str(manifest), "--speakers", str(speakers)]
+        assert main(arguments) == 0
+        output = capsys.readouterr().out.splitlines()
+        assert output[0] == f"{manifest.as_posix()}: valid"
+        assert output[1] == (
+            "train: 1 utterances, 1 speakers, duration unknown; "
+            "English density: 0% 0, 1-20% 0, 21-50% 1, >50% 0"
+        )
+        assert output[2] == (
+            "test: 2 utterances, 1 speakers, 1.00 h; "
+            "English density: 0% 1, 1-20% 0, 21-50% 1, >50% 0"
+        )
+
+    def test_partly_known_durations_are_flagged(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        records = [
+            manifest_record(1, "test", "spk_aaaa", duration_seconds=36),
+            manifest_record(2, "test", "spk_aaaa"),
+        ]
+        manifest = tmp_path / "manifest.jsonl"
+        manifest.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+        assert main(["validate-dataset", str(manifest)]) == 0
+        assert "0.01 h (1 without duration)" in capsys.readouterr().out
+
+    def test_invalid_dataset_lists_problems(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        records = [
+            manifest_record(1, "test", "spk_aaaa"),
+            manifest_record(2, "train", "spk_aaaa", source="synthetic"),
+            manifest_record(3, "test", "spk_bbbb", source="synthetic"),
+        ]
+        manifest = tmp_path / "manifest.jsonl"
+        manifest.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
+        assert main(["validate-dataset", str(manifest)]) == 1
+        error = capsys.readouterr().err
+        assert "manifest.jsonl:3: synthetic speech is not allowed in the test split" in error
+        assert "speaker 'spk_aaaa' is in several splits: test, train" in error
+        assert "error: 2 problems found" in error
+
+    def test_missing_manifest(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        assert main(["validate-dataset", str(tmp_path / "absent.jsonl")]) == 1
+        assert "error:" in capsys.readouterr().err
