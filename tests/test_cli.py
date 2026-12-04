@@ -1,12 +1,17 @@
 import hashlib
 import json
 import runpy
+import shutil
 import sys
+import types
+from collections.abc import Sequence
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from thai_codeswitch_asr import __version__
+from thai_codeswitch_asr.backends import BACKENDS
 from thai_codeswitch_asr.cli import main
 
 REFERENCES = [
@@ -257,3 +262,187 @@ class TestCheckPrompts:
         path = self.write_prompts(tmp_path, ["ไป"])
         assert main(["check-prompts", str(path), "--min-share", share]) == 1
         assert "--min-share must be between 0 and 1" in capsys.readouterr().err
+
+
+class FakeFrames(list[list[float]]):
+    def mean(self, **kwargs: Any) -> list[float]:
+        return [row[0] for row in self]
+
+
+class FakeBackend:
+    def describe(self) -> dict[str, Any]:
+        return {"type": "fake", "model": "fake/model", "revision": "v1"}
+
+    def transcribe(self, clips: Sequence[Any]) -> list[str]:
+        return [HYPOTHESES_BY_INDEX[int(clip.samples[0])] for clip in clips]
+
+
+HYPOTHESES_BY_INDEX = ["เดี๋ยวดีพลอยขึ้น production ก่อน", "ประชุม 9 โมง", "ไปกินข้าว"]
+RUN_CONFIG = 'name = "fake-run"\nbatch_size = 1\n\n[backend]\ntype = "fake"\n'
+
+
+@pytest.fixture
+def evaluation(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
+    """A release with two test utterances, a run config and fake audio libraries."""
+    root = tmp_path / "release"
+    records = [
+        manifest_record(1, "test", "spk_aaaa", text="เดี๋ยว deploy ขึ้น production ก่อน"),
+        manifest_record(2, "test", "spk_aaaa", text="ประชุม 9 โมง"),
+        manifest_record(3, "train", "spk_bbbb"),
+    ]
+    for index, item in enumerate(records):
+        audio = root / str(item["audio"])
+        audio.parent.mkdir(parents=True, exist_ok=True)
+        audio.write_text(str(index), encoding="utf-8")
+    root.joinpath("manifest.jsonl").write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8"
+    )
+    config = tmp_path / "fake-run.toml"
+    config.write_text(RUN_CONFIG, encoding="utf-8")
+
+    def read(path: Path, **kwargs: Any) -> tuple[FakeFrames, int]:
+        index = float(path.read_text(encoding="utf-8"))
+        return FakeFrames([[index]] * 16_000), 16_000
+
+    soundfile = types.ModuleType("soundfile")
+    soundfile.read = read  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "soundfile", soundfile)
+    monkeypatch.setitem(sys.modules, "soxr", types.ModuleType("soxr"))
+    monkeypatch.setitem(BACKENDS, "fake", lambda options, seed: FakeBackend())
+    monkeypatch.chdir(tmp_path)
+    return types.SimpleNamespace(root=root, config=config, tmp_path=tmp_path)
+
+
+class TestEvaluate:
+    def test_evaluates_a_local_release(
+        self, evaluation: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        arguments = ["evaluate", str(evaluation.config), "--dataset", str(evaluation.root)]
+        assert main(arguments) == 0
+        captured = capsys.readouterr()
+        output = captured.out.splitlines()
+        assert output[0] == "fake-run: 2 utterances from the test split"
+        assert output[1].startswith("MER: ")
+        assert output[3] == "English-term recall: 50.00%"  # production, not deploy
+        assert output[4].startswith("real-time factor: ")
+        assert output[5] == "wrote hypotheses.jsonl, results.json and report.md to outputs/fake-run"
+        assert captured.err.splitlines() == [
+            "transcribed 1/2 utterances",
+            "transcribed 2/2 utterances",
+        ]
+        results = evaluation.tmp_path / "outputs" / "fake-run" / "results.json"
+        metadata = json.loads(results.read_text(encoding="utf-8"))["metadata"]
+        assert metadata["dataset"]["source"] == "local"
+        assert metadata["dataset"]["split"] == "test"
+        assert metadata["config"]["path"] == evaluation.config.as_posix()
+
+    def test_split_output_dir_and_limit(
+        self, evaluation: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        output = evaluation.tmp_path / "custom"
+        arguments = ["evaluate", str(evaluation.config), "--dataset", str(evaluation.root)]
+        arguments += ["--split", "train", "--output-dir", str(output), "--limit", "1"]
+        assert main(arguments) == 0
+        assert "1 utterances from the train split" in capsys.readouterr().out
+        lines = (output / "hypotheses.jsonl").read_text(encoding="utf-8").splitlines()
+        assert [json.loads(line)["id"] for line in lines] == ["utt_0003"]
+
+    def test_evaluates_a_hub_release(
+        self,
+        evaluation: types.SimpleNamespace,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        calls: list[dict[str, Any]] = []
+
+        def snapshot_download(repo_id: str, **kwargs: Any) -> str:
+            calls.append(kwargs)
+            snapshot = evaluation.tmp_path / "cache" / ("c" * 40)
+            if not snapshot.exists():
+                shutil.copytree(evaluation.root, snapshot)
+            return str(snapshot)
+
+        hub = types.ModuleType("huggingface_hub")
+        hub.snapshot_download = snapshot_download  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "huggingface_hub", hub)
+        arguments = ["evaluate", str(evaluation.config), "--hub", "user/thai-cs"]
+        assert main([*arguments, "--revision", "v0.1.0"]) == 0
+        assert [call["revision"] for call in calls] == ["v0.1.0", "c" * 40]
+        results = evaluation.tmp_path / "outputs" / "fake-run" / "results.json"
+        dataset = json.loads(results.read_text(encoding="utf-8"))["metadata"]["dataset"]
+        assert (dataset["source"], dataset["repo_id"], dataset["revision"], dataset["commit"]) == (
+            "hub",
+            "user/thai-cs",
+            "v0.1.0",
+            "c" * 40,
+        )
+
+    @pytest.mark.parametrize(
+        ("extra", "message"),
+        [
+            (["--hub", "user/thai-cs"], "--revision is required with --hub"),
+            (["--hub", "user/thai-cs", "--revision", "main"], "--revision: revision 'main'"),
+            (["--dataset", "release", "--revision", "v1"], "--revision only applies to --hub"),
+            (["--dataset", "release", "--limit", "0"], "--limit must be at least 1"),
+        ],
+    )
+    def test_rejects_invalid_arguments(
+        self,
+        evaluation: types.SimpleNamespace,
+        capsys: pytest.CaptureFixture[str],
+        extra: list[str],
+        message: str,
+    ) -> None:
+        assert main(["evaluate", str(evaluation.config), *extra]) == 1
+        assert message in capsys.readouterr().err
+
+    def test_needs_a_dataset_source(self, evaluation: types.SimpleNamespace) -> None:
+        with pytest.raises(SystemExit) as exit_info:
+            main(["evaluate", str(evaluation.config)])
+        assert exit_info.value.code == 2
+
+    def test_reports_an_invalid_config(
+        self, evaluation: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        evaluation.config.write_text('name = "Bad Name"\n[backend]\ntype = "fake"\n', "utf-8")
+        assert main(["evaluate", str(evaluation.config), "--dataset", "release"]) == 1
+        assert "'name' must be 1-64 lower-case letters" in capsys.readouterr().err
+
+    def test_reports_an_unknown_backend(
+        self, evaluation: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        evaluation.config.write_text('name = "x"\n[backend]\ntype = "nope"\n', "utf-8")
+        assert main(["evaluate", str(evaluation.config), "--dataset", "release"]) == 1
+        assert "'type' must be one of" in capsys.readouterr().err
+
+    def test_reports_an_invalid_dataset(
+        self, evaluation: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        manifest = evaluation.root / "manifest.jsonl"
+        manifest.write_text('{"id": "x"}\n', encoding="utf-8")
+        assert main(["evaluate", str(evaluation.config), "--dataset", "release"]) == 1
+        assert "invalid dataset" in capsys.readouterr().err
+
+    def test_reports_an_empty_split(
+        self, evaluation: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        arguments = ["evaluate", str(evaluation.config), "--dataset", "release"]
+        assert main([*arguments, "--split", "validation"]) == 1
+        assert "no utterances to evaluate" in capsys.readouterr().err
+
+    def test_reports_unreadable_audio(
+        self, evaluation: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        (evaluation.root / "audio" / "spk_aaaa" / "utt_0001.flac").unlink()
+        assert main(["evaluate", str(evaluation.config), "--dataset", "release"]) == 1
+        assert "no such audio file" in capsys.readouterr().err
+
+    def test_explains_a_missing_extra(
+        self,
+        evaluation: types.SimpleNamespace,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        monkeypatch.setitem(sys.modules, "soundfile", None)
+        assert main(["evaluate", str(evaluation.config), "--dataset", "release"]) == 1
+        assert "needs the 'asr' extra" in capsys.readouterr().err
