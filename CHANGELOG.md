@@ -39,6 +39,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Prompt sentence format (`docs/prompts.md`), the `prompts` module and the
   `thai-codeswitch-asr check-prompts` command, which flags possible personal
   information and checks English-density coverage before recording.
+- Bilingual Thai and English consent form template, following the data
+  collection policy and the PDPA (`docs/templates/consent-form.md`).
 - `docs/metrics.md`, the exact specification of normalization,
   tokenization, alignment, the metrics and corpus aggregation.
 

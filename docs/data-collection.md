@@ -9,10 +9,14 @@ It must be followed before any audio is recorded.
 - The consent form explains the purpose of the project, that the dataset will
   be **published openly**, the license it will be released under, and how to
   withdraw.
-- Only adults (18 or older) are recorded.
+- Only adults (18 or older) are recorded. Thai law sets adulthood at 20,
+  so this must become 20, or speakers aged 18 and 19 need a guardian's
+  consent (open decision, see the consent form template).
 - Voice recordings of identifiable people are personal data under Thailand's
   Personal Data Protection Act (PDPA). The consent form and storage practices
   follow its requirements.
+- A bilingual Thai and English consent form template is in
+  [templates/consent-form.md](templates/consent-form.md).
 
 ## What is recorded
 
