@@ -2,7 +2,8 @@
 
 Both sides of every comparison go through :func:`normalize`, so differences
 in how the same words are *written* (Unicode encoding, invisible characters,
-Thai or ASCII digits, letter case) are not counted as recognition errors.
+Thai typing variants, Thai or ASCII digits, letter case) are not counted as
+recognition errors.
 
 Each rule is a separate public function, so it can be tested and reused on
 its own. :data:`STEPS` lists the rules in the order :func:`normalize` applies
@@ -11,11 +12,13 @@ them. The full specification, with examples, is in ``docs/metrics.md``.
 
 from __future__ import annotations
 
+import re
 import unicodedata
 from collections.abc import Callable
 
 __all__ = [
     "STEPS",
+    "fix_thai_typing_errors",
     "fold_fullwidth",
     "lowercase",
     "normalize",
@@ -71,12 +74,79 @@ def to_ascii_digits(text: str) -> str:
     )
 
 
+_SARA_E = "\N{THAI CHARACTER SARA E}"
+_SARA_AE = "\N{THAI CHARACTER SARA AE}"
+_SARA_AA = "\N{THAI CHARACTER SARA AA}"
+_SARA_AM = "\N{THAI CHARACTER SARA AM}"
+_NIKHAHIT = "\N{THAI CHARACTER NIKHAHIT}"
+# Character-class contents (ranges of code points) for the patterns below.
+_TONE_MARKS = "\N{THAI CHARACTER MAI EK}-\N{THAI CHARACTER MAI CHATTAWA}"
+_TONE_MARKS_AND_THANTHAKHAT = "\N{THAI CHARACTER MAI EK}-\N{THAI CHARACTER THANTHAKHAT}"
+_ABOVE_AND_BELOW_VOWELS = (
+    "\N{THAI CHARACTER MAI HAN-AKAT}\N{THAI CHARACTER SARA I}-\N{THAI CHARACTER SARA UU}"
+)
+_COMBINING_MARKS = (
+    "\N{THAI CHARACTER MAI HAN-AKAT}"
+    "\N{THAI CHARACTER SARA I}-\N{THAI CHARACTER PHINTHU}"
+    "\N{THAI CHARACTER MAITAIKHU}-\N{THAI CHARACTER YAMAKKAN}"
+)
+
+_THAI_TYPING_FIXES: tuple[tuple[re.Pattern[str], str], ...] = (
+    # A combining mark typed twice in a row.
+    (re.compile(rf"([{_COMBINING_MARKS}])\1+"), r"\1"),
+    # Two SARA E typed for one SARA AE.
+    (re.compile(_SARA_E * 2), _SARA_AE),
+    # NIKHAHIT + SARA AA typed for SARA AM, possibly with a tone mark between them.
+    (re.compile(rf"{_NIKHAHIT}([{_TONE_MARKS}]?){_SARA_AA}"), rf"\1{_SARA_AM}"),
+    # A tone mark typed after SARA AM instead of before it.
+    (re.compile(rf"{_SARA_AM}([{_TONE_MARKS}])"), rf"\1{_SARA_AM}"),
+    # A tone mark or THANTHAKHAT typed before an above or below vowel.
+    (
+        re.compile(rf"([{_TONE_MARKS_AND_THANTHAKHAT}]+)([{_ABOVE_AND_BELOW_VOWELS}])"),
+        r"\2\1",
+    ),
+)
+
+
+def fix_thai_typing_errors(text: str) -> str:
+    """Repair Thai sequences that look right on screen but are encoded differently.
+
+    Thai keyboards allow the same visible text to be typed in several ways,
+    and the variants compare as different strings. These fixes rewrite the
+    common variants into the standard encoding:
+
+    - two SARA E (``เเ``) become one SARA AE (``แ``);
+    - NIKHAHIT followed by SARA AA becomes SARA AM (``ำ``), keeping a tone
+      mark typed between the two in front of it;
+    - a tone mark typed after SARA AM moves in front of it;
+    - a tone mark or THANTHAKHAT typed before an above or below vowel moves
+      after the vowel;
+    - a combining mark typed twice in a row is kept once.
+
+    Moving a mark can leave combining marks out of canonical order, so each
+    round ends with NFC. The rounds repeat until nothing changes, so the
+    result does not depend on the order in which the errors occur.
+
+    >>> fix_thai_typing_errors("เเก้") == "แก้"
+    True
+    """
+    while True:
+        fixed = text
+        for pattern, replacement in _THAI_TYPING_FIXES:
+            fixed = pattern.sub(replacement, fixed)
+        fixed = to_nfc(fixed)
+        if fixed == text:
+            return fixed
+        text = fixed
+
+
 STEPS: tuple[Callable[[str], str], ...] = (
     remove_format_characters,
     fold_fullwidth,
     lowercase,
     to_nfc,
     to_ascii_digits,
+    fix_thai_typing_errors,
 )
 """The normalization rules, in the order :func:`normalize` applies them."""
 

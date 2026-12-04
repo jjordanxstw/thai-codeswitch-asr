@@ -6,6 +6,7 @@ from hypothesis import strategies as st
 
 from thai_codeswitch_asr.normalize import (
     STEPS,
+    fix_thai_typing_errors,
     fold_fullwidth,
     lowercase,
     normalize,
@@ -98,6 +99,82 @@ class TestToAsciiDigits:
         assert to_ascii_digits("m\N{SUPERSCRIPT TWO}") == "m\N{SUPERSCRIPT TWO}"
 
 
+MAI_THO = "\N{THAI CHARACTER MAI THO}"
+SARA_AM = "\N{THAI CHARACTER SARA AM}"
+SARA_AA = "\N{THAI CHARACTER SARA AA}"
+SARA_II = "\N{THAI CHARACTER SARA II}"
+SARA_I = "\N{THAI CHARACTER SARA I}"
+NIKHAHIT = "\N{THAI CHARACTER NIKHAHIT}"
+THANTHAKHAT = "\N{THAI CHARACTER THANTHAKHAT}"
+
+# Text drawn mostly from the Thai block, so property tests reach the Thai rules.
+thai_heavy_text = st.text(
+    alphabet=st.one_of(
+        st.characters(min_codepoint=0x0E00, max_codepoint=0x0E7F),
+        st.sampled_from(["a", "B", "1", " ", ".", ",", "'", "-", ZERO_WIDTH_SPACE]),
+    )
+)
+
+
+class TestFixThaiTypingErrors:
+    def test_joins_two_sara_e_into_sara_ae(self) -> None:
+        assert fix_thai_typing_errors("เเก้ไข") == "แก้ไข"
+
+    def test_keeps_a_single_sara_e(self) -> None:
+        assert fix_thai_typing_errors("เก่ง") == "เก่ง"
+
+    def test_composes_nikhahit_and_sara_aa_into_sara_am(self) -> None:
+        assert fix_thai_typing_errors("ท" + NIKHAHIT + SARA_AA) == "ท" + SARA_AM
+
+    @pytest.mark.parametrize(
+        "typed",
+        [
+            pytest.param("น" + NIKHAHIT + MAI_THO + SARA_AA, id="tone-between-parts"),
+            pytest.param("น" + MAI_THO + NIKHAHIT + SARA_AA, id="tone-before-parts"),
+            pytest.param("น" + SARA_AM + MAI_THO, id="tone-after-sara-am"),
+        ],
+    )
+    def test_spellings_of_nam_become_standard(self, typed: str) -> None:
+        assert fix_thai_typing_errors(typed) == "น" + MAI_THO + SARA_AM == "น้ำ"
+
+    def test_moves_tone_mark_after_above_vowel(self) -> None:
+        assert fix_thai_typing_errors("ท" + MAI_THO + SARA_II) == "ที้"
+
+    def test_moves_thanthakhat_after_vowel(self) -> None:
+        typed = "สิทธ" + THANTHAKHAT + SARA_I
+        assert fix_thai_typing_errors(typed) == "สิทธิ์"
+
+    def test_drops_a_repeated_tone_mark(self) -> None:
+        assert fix_thai_typing_errors("ก" + MAI_EK + MAI_EK + "อน") == "ก่อน"
+
+    def test_drops_a_repeated_vowel_mark(self) -> None:
+        assert fix_thai_typing_errors("ท" + SARA_I + SARA_I) == "ทิ"
+
+    def test_handles_errors_that_create_new_errors(self) -> None:
+        # Moving the tone mark in front of SARA AM puts two tone marks together.
+        typed = "น" + MAI_THO + SARA_AM + MAI_THO
+        assert fix_thai_typing_errors(typed) == "น้ำ"
+
+    @pytest.mark.parametrize(
+        "word",
+        ["น้ำ", "แก้ไข", "สิทธิ์", "ที่", "ปุ่ม", "กำลัง", "เดี๋ยว", "ก็", "ฤๅษี", "ค่ำ"],
+    )
+    def test_leaves_correct_spelling_unchanged(self, word: str) -> None:
+        assert fix_thai_typing_errors(word) == word
+
+    def test_leaves_latin_text_unchanged(self) -> None:
+        assert fix_thai_typing_errors("deploy production") == "deploy production"
+
+    @given(thai_heavy_text)
+    def test_is_idempotent(self, text: str) -> None:
+        once = fix_thai_typing_errors(text)
+        assert fix_thai_typing_errors(once) == once
+
+    @given(thai_heavy_text)
+    def test_never_makes_text_longer(self, text: str) -> None:
+        assert len(fix_thai_typing_errors(text)) <= len(text)
+
+
 class TestNormalizePipeline:
     def test_applies_steps_in_order(self) -> None:
         text = f"{FULLWIDTH_API}{ZERO_WIDTH_SPACE} ๒ ตัว"
@@ -123,5 +200,10 @@ class TestNormalizePipeline:
 
     @given(st.text())
     def test_is_idempotent(self, text: str) -> None:
+        once = normalize(text)
+        assert normalize(once) == once
+
+    @given(thai_heavy_text)
+    def test_is_idempotent_on_thai_text(self, text: str) -> None:
         once = normalize(text)
         assert normalize(once) == once
