@@ -32,6 +32,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   scores a hypotheses JSONL file against a references JSONL file and writes
   the results as JSON and as a Markdown report.
 - `jsonl` and `report` modules behind the command.
+- Dataset manifest format (`docs/dataset-format.md`,
+  [ADR 0006](docs/adr/0006-dataset-manifest-format.md)), the `manifest`
+  module that validates it, and the `thai-codeswitch-asr validate-dataset`
+  command.
 - `docs/metrics.md`, the exact specification of normalization,
   tokenization, alignment, the metrics and corpus aggregation.
 
