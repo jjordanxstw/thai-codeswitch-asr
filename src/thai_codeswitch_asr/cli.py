@@ -1,8 +1,10 @@
 """Command-line interface.
 
-``thai-codeswitch-asr score`` scores a hypotheses file against a references
-file, both JSON Lines with ``id`` and ``text`` fields, and writes the
-results as JSON and as a Markdown report.
+- ``thai-codeswitch-asr score`` scores a hypotheses file against a
+  references file, both JSON Lines with ``id`` and ``text`` fields, and
+  writes the results as JSON and as a Markdown report.
+- ``thai-codeswitch-asr validate-dataset`` checks a dataset manifest and
+  speakers file and summarizes each split.
 """
 
 from __future__ import annotations
@@ -12,12 +14,16 @@ import hashlib
 import io
 import json
 import sys
-from collections.abc import Sequence
+from collections import Counter
+from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
 from thai_codeswitch_asr import __version__
 from thai_codeswitch_asr.jsonl import JsonlError, read_transcripts
+from thai_codeswitch_asr.manifest import Split, Utterance, validate_dataset
+from thai_codeswitch_asr.metrics import DensityBucket, english_density
+from thai_codeswitch_asr.normalize import normalize
 from thai_codeswitch_asr.report import corpus_to_dict, format_rate, render_markdown
 from thai_codeswitch_asr.scoring import CorpusScore, score_corpus
 
@@ -68,6 +74,19 @@ def build_parser() -> argparse.ArgumentParser:
     score.add_argument(
         "--text-field", default="text", help="name of the text field (default: text)"
     )
+    score.set_defaults(handler=_run_score)
+
+    validate = commands.add_parser(
+        "validate-dataset",
+        help="check a dataset manifest and speakers file",
+        description=(
+            "Check a dataset manifest (and optionally its speakers file) against the format "
+            "in docs/dataset-format.md, then summarize each split."
+        ),
+    )
+    validate.add_argument("manifest", type=Path, help="manifest JSONL file")
+    validate.add_argument("--speakers", type=Path, metavar="PATH", help="speakers JSONL file")
+    validate.set_defaults(handler=_run_validate)
     return parser
 
 
@@ -135,6 +154,39 @@ def _run_score(args: argparse.Namespace) -> int:
     return 0
 
 
+def _split_summary(utterances: Sequence[Utterance]) -> list[str]:
+    lines: list[str] = []
+    for split in Split:
+        items = [utterance for utterance in utterances if utterance.split is split]
+        if not items:
+            continue
+        speakers = len({utterance.speaker_id for utterance in items})
+        known = [item.duration_seconds for item in items if item.duration_seconds is not None]
+        hours = f"{sum(known) / 3600:.2f} h" if known else "duration unknown"
+        if known and len(known) < len(items):
+            hours += f" ({len(items) - len(known)} without duration)"
+        buckets = Counter(DensityBucket.of(english_density(normalize(item.text))) for item in items)
+        density = ", ".join(f"{bucket.value} {buckets[bucket]}" for bucket in DensityBucket)
+        lines.append(
+            f"{split}: {len(items)} utterances, {speakers} speakers, {hours}; "
+            f"English density: {density}"
+        )
+    return lines
+
+
+def _run_validate(args: argparse.Namespace) -> int:
+    result = validate_dataset(args.manifest, args.speakers)
+    for issue in result.issues:
+        print(f"{PROGRAM}: {issue}", file=sys.stderr)
+    if not result.ok:
+        print(f"{PROGRAM}: error: {len(result.issues)} problems found", file=sys.stderr)
+        return 1
+    print(f"{args.manifest.as_posix()}: valid")
+    for line in _split_summary(result.utterances):
+        print(line)
+    return 0
+
+
 def _use_safe_output() -> None:
     """Escape characters the console cannot show instead of crashing on them."""
     for stream in (sys.stdout, sys.stderr):
@@ -145,13 +197,14 @@ def _use_safe_output() -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     """Run the command-line tool and return its exit code.
 
-    Returns 0 on success and 1 when the input cannot be scored. Invalid
-    arguments make :mod:`argparse` exit with code 2.
+    Returns 0 on success and 1 when the input is invalid. Invalid arguments
+    make :mod:`argparse` exit with code 2.
     """
     _use_safe_output()
     args = build_parser().parse_args(argv)
+    handler: Callable[[argparse.Namespace], int] = args.handler
     try:
-        return _run_score(args)
+        return handler(args)
     except (InputError, JsonlError, OSError) as error:
         print(f"{PROGRAM}: error: {error}", file=sys.stderr)
         return 1

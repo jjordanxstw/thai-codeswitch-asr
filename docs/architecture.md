@@ -20,6 +20,7 @@ proposed ADRs in [adr/](adr/).
 |---|---|---|---|
 | Normalize text | `normalize` | Raw transcript | Canonical transcript |
 | Score | `tokens`, `align`, `metrics`, `scoring` | Normalized reference and hypothesis | MER, CER, English-term recall and precision, English density |
+| Validate data | `manifest` | Manifest and speakers (JSONL) | Problems by file and line, per-split summary |
 | Load data | `data` *(planned)* | Hugging Face dataset revision | 16 kHz audio and transcripts, speaker-disjoint splits |
 | Evaluate | `evaluate` *(planned)* | Model and dataset | Predictions (JSONL) |
 | Report | `jsonl`, `report`, `cli` | References and hypotheses (JSONL) | Results (JSON) and a Markdown report |
@@ -58,11 +59,17 @@ Scoring follows [ADR 0002](adr/0002-mixed-error-rate-as-primary-metric.md):
 
 Every rule is specified in [metrics.md](metrics.md).
 
-## Data splits *(planned)*
+## Data splits
+
+The splits are created once recordings exist. Their rules are already
+enforced by `thai_codeswitch_asr.manifest` and the `validate-dataset`
+command ([dataset-format.md](dataset-format.md),
+[ADR 0006](adr/0006-dataset-manifest-format.md)):
 
 - Speaker-disjoint train, validation and test splits, so the test set measures
   generalisation to new voices.
-- The test split contains only real, consented speech.
+- The test split contains only real, consented speech: synthetic speech in
+  it is an error.
 - Each split reports its English-density distribution.
 
 ## Experiments *(planned)*
