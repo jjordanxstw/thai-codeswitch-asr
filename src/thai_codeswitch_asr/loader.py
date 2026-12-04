@@ -2,7 +2,10 @@
 
 A local release is a folder with ``manifest.jsonl``, an optional
 ``speakers.jsonl`` and the audio files (see ``docs/dataset-format.md``).
-Loading from the Hub needs the optional ``hub`` extra::
+:func:`download_release` fetches such a folder from a Hub dataset
+repository, and :func:`load_from_hub` loads a Hub dataset with the
+``datasets`` library. Both need the optional ``hub`` extra (the ``asr``
+extra also covers :func:`download_release`)::
 
     uv sync --extra hub        # or: pip install "thai-codeswitch-asr[hub]"
 
@@ -21,6 +24,7 @@ __all__ = [
     "SAMPLING_RATE",
     "DatasetError",
     "LocalDataset",
+    "download_release",
     "load_from_hub",
     "load_local",
     "require_pinned_revision",
@@ -88,6 +92,47 @@ def load_local(root: Path, *, split: Split | None = None) -> LocalDataset:
         utterance for utterance in result.utterances if split is None or utterance.split is split
     )
     return LocalDataset(root=root, utterances=utterances)
+
+
+def download_release(
+    repo_id: str, *, revision: str, split: Split | None = None, token: str | None = None
+) -> tuple[LocalDataset, str]:
+    """Download a release from a Hugging Face dataset repository and load it.
+
+    The manifest and speakers file are downloaded first and validated as
+    in :func:`load_local`; then only the audio files of ``split`` (or of
+    every split) are downloaded. Files are kept in the Hugging Face cache,
+    so a second run downloads nothing. Returns the dataset and the commit
+    hash that ``revision`` pointed to.
+
+    Raises :class:`ValueError` for a moving revision such as ``main``,
+    :class:`DatasetError` if the release is invalid, and
+    :class:`ImportError` if ``huggingface_hub`` is not installed.
+    """
+    require_pinned_revision(revision)
+    try:
+        import huggingface_hub
+    except ImportError as error:
+        raise ImportError(
+            "downloading from the Hugging Face Hub needs the 'hub' or 'asr' extra: "
+            "uv sync --extra hub, or pip install 'thai-codeswitch-asr[hub]'"
+        ) from error
+    snapshot = huggingface_hub.snapshot_download(
+        repo_id,
+        repo_type="dataset",
+        revision=revision,
+        allow_patterns=["manifest.jsonl", "speakers.jsonl"],
+        token=token,
+    )
+    root = Path(snapshot)
+    commit = root.name  # The cache names each snapshot folder after its commit.
+    dataset = load_local(root, split=split)
+    audio = sorted({utterance.audio for utterance in dataset.utterances})
+    if audio:
+        huggingface_hub.snapshot_download(
+            repo_id, repo_type="dataset", revision=commit, allow_patterns=audio, token=token
+        )
+    return dataset, commit
 
 
 def load_from_hub(
