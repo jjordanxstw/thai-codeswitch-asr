@@ -9,8 +9,8 @@ of English words. This project builds an evaluation set of Thai-English
 code-switched speech, benchmarks existing models on it, fine-tunes a better
 one, and publishes the data and the model.
 
-> **Status:** early development. The project skeleton and CI are in place;
-> work starts at [Phase 1](#roadmap).
+> **Status:** early development. Text normalization and the metrics
+> (Phase 1) are done; the evaluation set ([Phase 2](#roadmap)) is next.
 
 ## Why
 
@@ -55,11 +55,43 @@ English per word. Details are in
 | English-term recall | Share of English terms recognised correctly, in Latin script |
 | By English density | All of the above for utterances with 0%, 1-20%, 21-50% and over 50% English |
 
+The exact rules for normalization, tokenization and every metric are in
+[docs/metrics.md](docs/metrics.md).
+
+## Usage
+
+Score model outputs against reference transcripts. Both files are JSON
+Lines, one object per line with an `id` and a `text` (other fields are
+ignored):
+
+```json
+{"id": "utt_0001", "text": "เดี๋ยว deploy ขึ้น production ก่อน แล้วค่อย review PR นะ"}
+```
+
+```bash
+uv run thai-codeswitch-asr score refs.jsonl hyps.jsonl --json results.json --markdown report.md
+```
+
+The command prints MER, CER and English-term recall, writes every count to
+the JSON file (with the SHA-256 of both inputs and the package version) and
+writes a Markdown report with a breakdown by English density, the
+utterances with the highest MER and the most often missed English terms.
+Run `uv run thai-codeswitch-asr score --help` for all options.
+
+The same is available from Python:
+
+```python
+from thai_codeswitch_asr.metrics import score_utterance
+
+score = score_utterance("เดี๋ยว deploy ก่อน", "เดี๋ยวดีพลอยก่อน")
+print(score.mer.error_rate, score.terms.recall, score.missed_terms)
+```
+
 ## Roadmap
 
 - [x] **Phase 0 - Foundations:** uv project, Ruff, mypy, pytest, pre-commit,
       CI, docs
-- [ ] **Phase 1 - Normalization and metrics:** Thai and Latin script handling,
+- [x] **Phase 1 - Normalization and metrics:** Thai and Latin script handling,
       number and punctuation rules, MER, CER and English-term recall, with
       unit tests
 - [ ] **Phase 2 - Evaluation set:** recording protocol and consent form, the
@@ -75,9 +107,9 @@ English per word. Details are in
 ## Repository layout
 
 ```text
-src/thai_codeswitch_asr/   Library code: normalization, metrics, data, evaluation, training
+src/thai_codeswitch_asr/   Library code: normalization, metrics, reports and the CLI
 tests/                     Unit tests
-docs/                      Architecture, data collection policy, decision records
+docs/                      Architecture, metrics specification, data policy, decision records
 ```
 
 Folders for experiment configs, pipeline scripts and reports are added in the
