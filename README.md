@@ -143,10 +143,18 @@ uv run ruff check . && uv run ruff format --check .
 uv run mypy
 ```
 
-The core library has no runtime dependencies. Loading datasets from the
-Hugging Face Hub needs the optional `hub` extra (`uv sync --extra hub`), which
-CI does not install. Heavy dependencies (PyTorch, Transformers, PEFT) arrive
-as optional extras in Phases 3 and 4.
+The core library has no runtime dependencies. Optional extras add the heavy
+ones:
+
+- `hub`: loading datasets from the Hugging Face Hub
+  (`uv sync --extra hub`).
+- `asr`: running speech recognition models with PyTorch and Transformers
+  (`uv sync --extra asr`). uv installs the CPU build of PyTorch; for a GPU,
+  install a CUDA build of PyTorch afterwards. See
+  [ADR 0007](docs/adr/0007-pluggable-speech-recognition-backends.md).
+
+Core CI installs neither; the unit tests replace the heavy libraries with
+small fakes.
 
 ## Data and ethics
 

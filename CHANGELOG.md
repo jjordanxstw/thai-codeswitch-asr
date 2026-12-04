@@ -47,6 +47,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`docs/transcription-guidelines.md`).
 - `loader` module: loads a validated local release, or a dataset from the
   Hugging Face Hub at an exact revision through the optional `hub` extra.
+- Optional `asr` extra with PyTorch (CPU build through uv), Transformers,
+  soundfile and soxr.
+- `backends` package: the speech recognition backend interface and a
+  registry of backends by name
+  ([ADR 0007](docs/adr/0007-pluggable-speech-recognition-backends.md)).
+- Whisper backend (`backends.whisper`): any Whisper checkpoint on the
+  Hugging Face Hub at an exact revision, with deterministic decoding and
+  long clips decoded on their own.
+- `audio` module: decodes FLAC, WAV, MP3, Ogg and Opus files into 16 kHz
+  mono clips.
+- `config` module: strict, typed reading of config tables.
 - `docs/metrics.md`, the exact specification of normalization,
   tokenization, alignment, the metrics and corpus aggregation.
 

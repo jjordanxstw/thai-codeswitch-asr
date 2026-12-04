@@ -23,6 +23,8 @@ proposed ADRs in [adr/](adr/).
 | Check prompts | `prompts` | Prompt sentences (JSONL) | Personal-information findings, density coverage |
 | Validate data | `manifest` | Manifest and speakers (JSONL) | Problems by file and line, per-split summary |
 | Load data | `loader` | Local release or Hugging Face dataset revision | Validated utterances, or a dataset with 16 kHz audio |
+| Decode audio | `audio` | Audio files | 16 kHz mono clips |
+| Transcribe | `backends` | Clips and a model config | Transcripts, and a description of the model and decoding |
 | Evaluate | `evaluate` *(planned)* | Model and dataset | Predictions (JSONL) |
 | Report | `jsonl`, `report`, `cli` | References and hypotheses (JSONL) | Results (JSON) and a Markdown report |
 | Fine-tune | `train` *(planned)* | Config file | LoRA adapter and training logs |
