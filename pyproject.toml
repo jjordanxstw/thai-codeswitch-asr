@@ -110,8 +110,10 @@ ignore_missing_imports = true
 follow_imports = "skip"
 
 [tool.pytest.ini_options]
-addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules"]
+# The smoke test that runs a real model is opt-in: pytest -m asr
+addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules", "-m", "not asr"]
 testpaths = ["tests", "src"]
+markers = ["asr: runs a real speech recognition model; needs the asr extra and network access"]
 
 [tool.coverage.run]
 source = ["thai_codeswitch_asr"]
