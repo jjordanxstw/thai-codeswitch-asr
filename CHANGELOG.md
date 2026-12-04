@@ -14,3 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - CI for lint, type checks and tests on Python 3.11 to 3.13, plus Dependabot.
 - README, architecture overview, data collection policy, decision records and
   contributing guide.
+- `normalize` module: removes invisible characters, repairs Thai typing
+  variants, writes Thai digits as ASCII, lower-cases English, removes
+  punctuation and normalizes spacing around Thai, Latin text and `ๆ`
+  ([ADR 0004](docs/adr/0004-text-normalization-rules.md)).
+- `docs/metrics.md`, the exact specification of the normalization rules.

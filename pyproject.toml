@@ -45,6 +45,7 @@ target-version = "py311"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
+allowed-confusables = ["๐"]  # Thai digit zero, which looks like a Latin "o"
 select = [
     "E",   # pycodestyle errors
     "W",   # pycodestyle warnings
@@ -65,8 +66,8 @@ strict = true
 files = ["src", "tests"]
 
 [tool.pytest.ini_options]
-addopts = ["-ra", "--strict-markers", "--strict-config"]
-testpaths = ["tests"]
+addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules"]
+testpaths = ["tests", "src"]
 
 [tool.coverage.run]
 source = ["thai_codeswitch_asr"]

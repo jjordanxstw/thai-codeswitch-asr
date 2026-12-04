@@ -1,0 +1,106 @@
+# Metrics specification
+
+This document defines exactly how transcripts are compared. The code in
+[`src/thai_codeswitch_asr/`](../src/thai_codeswitch_asr/) implements it, and
+the unit tests check every rule listed here. The reasons behind the rules are
+in [ADR 0002](adr/0002-mixed-error-rate-as-primary-metric.md) and
+[ADR 0004](adr/0004-text-normalization-rules.md).
+
+## 1. Normalization
+
+References and hypotheses both go through
+`thai_codeswitch_asr.normalize.normalize()`. It applies these steps in
+order; each step is also available as its own function.
+
+| # | Step | Function | Example |
+|---|---|---|---|
+| 1 | Remove invisible format characters | `remove_format_characters` | `ไป`+ZWSP+`ทำงาน` → `ไปทำงาน` |
+| 2 | Fold full-width ASCII forms | `fold_fullwidth` | `ＡＰＩ` → `API` |
+| 3 | Lower-case | `lowercase` | `Deploy` → `deploy` |
+| 4 | Compose to Unicode NFC | `to_nfc` | `e`+U+0301 → `é` |
+| 5 | Write digits as ASCII | `to_ascii_digits` | `๒๕๖๙` → `2569` |
+| 6 | Replace punctuation and symbols with spaces | `remove_punctuation` | `ok,thanks` → `ok thanks` |
+| 7 | Repair Thai typing variants | `fix_thai_typing_errors` | `เเก้` → `แก้` |
+| 8 | Normalize spacing | `normalize_spacing` | `ใช้api` → `ใช้ api` |
+
+### 1.1 Format characters
+
+Every character in Unicode category Cf is deleted. This includes the
+zero-width space (U+200B), zero-width non-joiner and joiner (U+200C,
+U+200D), word joiner (U+2060), byte order mark (U+FEFF), soft hyphen
+(U+00AD) and bidirectional marks. This runs before NFC, because an invisible
+character between two combining marks stops NFC from putting them in order.
+
+### 1.2 Full-width forms, case and NFC
+
+- Full-width ASCII forms (U+FF01 to U+FF5E) become the matching ASCII
+  characters.
+- Text is lower-cased with Python's `str.lower()`. Thai has no case.
+- Text is composed to NFC. NFKC is not used, because it rewrites SARA AM
+  (`ำ`) as NIKHAHIT plus SARA AA.
+
+### 1.3 Digits
+
+Every Unicode decimal digit (category Nd) becomes the ASCII digit with the
+same value, so `๐`-`๙` become `0`-`9`. Superscripts and fractions are not
+decimal digits; step 6 removes them.
+
+### 1.4 Punctuation and symbols
+
+Every character that is not a letter (category L), a combining mark (M), a
+decimal digit (Nd) or whitespace becomes a space. Exceptions:
+
+| Rule | Example |
+|---|---|
+| A comma between digits, followed by exactly three digits, is removed | `1,500,000` → `1500000` |
+| A point between two digits is kept | `3.5`, `v2.0.1` |
+| An apostrophe (`'` or `’`) between two word characters is removed | `don't` → `dont` |
+| PAIYANNOI (`ฯ`) is treated as punctuation | `กรุงเทพฯ` → `กรุงเทพ` |
+
+MAIYAMOK (`ๆ`) is a letter and is kept. Symbols are not read out:
+`50%` becomes `50`, and `฿100` becomes `100`.
+
+### 1.5 Thai typing variants
+
+These sequences look the same on screen as the standard spelling, but are
+different strings. They are rewritten into the standard encoding:
+
+| Typed | Becomes |
+|---|---|
+| SARA E twice (`เเ`) | SARA AE (`แ`) |
+| NIKHAHIT + SARA AA, optionally with a tone mark between them | tone mark + SARA AM (`ำ`) |
+| SARA AM + tone mark | tone mark + SARA AM |
+| Tone mark or THANTHAKHAT + above or below vowel | vowel + tone mark or THANTHAKHAT |
+| The same combining mark twice in a row | the mark once |
+
+The rewrites, followed by NFC, repeat until nothing changes, so the result
+does not depend on the order in which the errors occur.
+
+### 1.6 Spacing and MAIYAMOK
+
+- Thai written directly next to Latin letters or digits is separated from
+  them by one space: `deployขึ้นproduction` → `deploy ขึ้น production`.
+- MAIYAMOK gets one space on each side, as the Royal Institute recommends:
+  `เด็กๆชอบ` → `เด็ก ๆ ชอบ`. It is not expanded into the repeated word,
+  because that needs a word segmenter (see ADR 0004).
+- All whitespace runs become one space, and the text is trimmed.
+- Spaces between Thai words are kept. They do not affect any metric,
+  because spaces are not scored.
+
+### 1.7 Guarantees
+
+The unit tests check, including with randomly generated text, that the
+normalized text:
+
+- is unchanged by a second normalization (the function is idempotent);
+- is in NFC and lower case;
+- contains no format characters, no non-ASCII digits, no leading or trailing
+  whitespace, and no whitespace other than single spaces.
+
+### 1.8 Known limitations
+
+- A repetition written out (`ดีดี`) and one written with MAIYAMOK (`ดีๆ`)
+  are different.
+- Numbers are not verbalized: `100` and `ร้อย` are different.
+- Terms that differ only in symbols, such as `C++` and `C#`, both become
+  `c`.
