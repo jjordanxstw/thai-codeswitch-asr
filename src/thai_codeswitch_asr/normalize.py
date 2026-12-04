@@ -2,8 +2,8 @@
 
 Both sides of every comparison go through :func:`normalize`, so differences
 in how the same words are *written* (Unicode encoding, invisible characters,
-Thai typing variants, Thai or ASCII digits, letter case) are not counted as
-recognition errors.
+Thai typing variants, Thai or ASCII digits, letter case, punctuation and
+spacing) are not counted as recognition errors.
 
 Each rule is a separate public function, so it can be tested and reused on
 its own. :data:`STEPS` lists the rules in the order :func:`normalize` applies
@@ -16,13 +16,17 @@ import re
 import unicodedata
 from collections.abc import Callable
 
+from thai_codeswitch_asr._script import is_thai_character
+
 __all__ = [
     "STEPS",
     "fix_thai_typing_errors",
     "fold_fullwidth",
     "lowercase",
     "normalize",
+    "normalize_spacing",
     "remove_format_characters",
+    "remove_punctuation",
     "to_ascii_digits",
     "to_nfc",
 ]
@@ -66,11 +70,58 @@ def to_ascii_digits(text: str) -> str:
 
     Thai digits ``๐``-``๙`` become ``0``-``9``. Other Unicode decimal digits
     are converted the same way. Superscripts and fractions are not decimal
-    digits and are left alone.
+    digits, so they are left for :func:`remove_punctuation`.
     """
     return "".join(
         str(unicodedata.decimal(char)) if char.isdecimal() and not char.isascii() else char
         for char in text
+    )
+
+
+_PAIYANNOI = "\N{THAI CHARACTER PAIYANNOI}"
+_DIGIT_GROUP_COMMA = re.compile(r"(?<=\d),(?=\d{3}(?!\d))")
+_WORD_INTERNAL_APOSTROPHE = re.compile(r"(?<=\w)['\N{RIGHT SINGLE QUOTATION MARK}](?=\w)")
+
+
+def _is_decimal_point(text: str, index: int) -> bool:
+    return (
+        text[index] == "."
+        and 0 < index < len(text) - 1
+        and text[index - 1].isdecimal()
+        and text[index + 1].isdecimal()
+    )
+
+
+def _is_word_character(char: str) -> bool:
+    category = unicodedata.category(char)
+    return category[0] in "LM" or category == "Nd"
+
+
+def remove_punctuation(text: str) -> str:
+    """Replace punctuation and symbols with spaces.
+
+    Every character that is not a letter, a combining mark, a decimal digit
+    or whitespace becomes a space, so ``"ok,thanks"`` becomes ``"ok thanks"``.
+    The exceptions are:
+
+    - a comma that groups thousands is removed: ``1,000`` becomes ``1000``;
+    - a point between two digits is kept as a decimal point: ``3.5``;
+    - an apostrophe inside a word is removed: ``don't`` becomes ``dont``;
+    - PAIYANNOI (``ฯ``), the Thai abbreviation mark, is a letter in Unicode
+      but is treated as punctuation: ``กรุงเทพฯ`` becomes ``กรุงเทพ``.
+
+    The Thai repetition mark MAIYAMOK (``ๆ``) is a letter and is kept; see
+    :func:`normalize_spacing`.
+    """
+    text = _DIGIT_GROUP_COMMA.sub("", text)
+    text = _WORD_INTERNAL_APOSTROPHE.sub("", text)
+    return "".join(
+        char
+        if char.isspace()
+        or _is_decimal_point(text, index)
+        or (char != _PAIYANNOI and _is_word_character(char))
+        else " "
+        for index, char in enumerate(text)
     )
 
 
@@ -140,13 +191,58 @@ def fix_thai_typing_errors(text: str) -> str:
         text = fixed
 
 
+_MAIYAMOK = "\N{THAI CHARACTER MAIYAMOK}"
+_SPACED_MAIYAMOK = re.compile(rf"\s*{_MAIYAMOK}\s*")
+
+
+def _separate_thai_from_other_scripts(text: str) -> str:
+    pieces: list[str] = []
+    previous_is_thai: bool | None = None  # None after whitespace
+    for char in text:
+        if char.isspace():
+            current_is_thai = None
+        elif is_thai_character(char):
+            current_is_thai = True
+        elif unicodedata.category(char).startswith("M"):
+            current_is_thai = previous_is_thai  # a combining mark joins its base
+        else:
+            current_is_thai = False
+        if None not in (previous_is_thai, current_is_thai) and previous_is_thai != current_is_thai:
+            pieces.append(" ")
+        pieces.append(char)
+        previous_is_thai = current_is_thai
+    return "".join(pieces)
+
+
+def normalize_spacing(text: str) -> str:
+    """Use single spaces between words, and between Thai and other scripts.
+
+    - Thai written directly next to Latin letters or digits is separated from
+      them by a space: ``ใช้api`` becomes ``ใช้ api``.
+    - The repetition mark MAIYAMOK (``ๆ``) gets a space on each side, as the
+      Royal Institute recommends: ``ดีๆ`` becomes ``ดี ๆ``. It is kept as
+      written, not expanded into a repeated word.
+    - Runs of whitespace become one space, and leading and trailing
+      whitespace is removed.
+
+    Spaces between Thai words are kept, because Thai uses them to separate
+    phrases. Scoring does not count spaces, so their placement never changes
+    a metric.
+    """
+    text = _SPACED_MAIYAMOK.sub(f" {_MAIYAMOK} ", text)
+    text = _separate_thai_from_other_scripts(text)
+    return " ".join(text.split())
+
+
 STEPS: tuple[Callable[[str], str], ...] = (
     remove_format_characters,
     fold_fullwidth,
     lowercase,
     to_nfc,
     to_ascii_digits,
+    remove_punctuation,
     fix_thai_typing_errors,
+    normalize_spacing,
 )
 """The normalization rules, in the order :func:`normalize` applies them."""
 
@@ -156,8 +252,10 @@ def normalize(text: str) -> str:
 
     Applies every function in :data:`STEPS` in order.
 
-    >>> normalize("API ๒ ตัว")
-    'api 2 ตัว'
+    >>> normalize("เดี๋ยว Deploy ขึ้น Production ก่อนนะ!")
+    'เดี๋ยว deploy ขึ้น production ก่อนนะ'
+    >>> normalize("ราคา๑,๕๐๐บาท")
+    'ราคา 1500 บาท'
     """
     for step in STEPS:
         text = step(text)
