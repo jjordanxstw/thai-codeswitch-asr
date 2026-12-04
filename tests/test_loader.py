@@ -11,6 +11,7 @@ from thai_codeswitch_asr.loader import (
     DatasetError,
     load_from_hub,
     load_local,
+    require_pinned_revision,
 )
 from thai_codeswitch_asr.manifest import Split
 
@@ -124,3 +125,16 @@ class TestLoadFromHub:
         monkeypatch.setitem(sys.modules, "datasets", None)
         with pytest.raises(ImportError, match="needs the 'hub' extra"):
             load_from_hub("user/thai-cs", revision="0123abc")
+
+
+class TestRequirePinnedRevision:
+    @pytest.mark.parametrize(
+        "revision", ["v0.1.0", "0123abc", "169d4a4341b33bc18d8881c4b69c2e104e1cc0af"]
+    )
+    def test_accepts_tags_and_commit_hashes(self, revision: str) -> None:
+        assert require_pinned_revision(revision) == revision
+
+    @pytest.mark.parametrize("revision", ["main", " MASTER", "latest", " "])
+    def test_rejects_moving_names(self, revision: str) -> None:
+        with pytest.raises(ValueError, match="can change over time"):
+            require_pinned_revision(revision)

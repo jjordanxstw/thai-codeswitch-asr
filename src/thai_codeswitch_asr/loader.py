@@ -23,12 +23,27 @@ __all__ = [
     "LocalDataset",
     "load_from_hub",
     "load_local",
+    "require_pinned_revision",
 ]
 
 SAMPLING_RATE = 16_000
 """Sampling rate, in Hz, that audio is decoded at."""
 
 _MOVING_REVISIONS = frozenset({"", "main", "master", "latest"})
+
+
+def require_pinned_revision(revision: str) -> str:
+    """Return ``revision`` if it names a fixed commit or tag.
+
+    Raises :class:`ValueError` for a name that moves over time, such as
+    ``main``, because results must be reproducible (ADR 0003).
+
+    >>> require_pinned_revision("v0.1.0")
+    'v0.1.0'
+    """
+    if revision.strip().lower() in _MOVING_REVISIONS:
+        raise ValueError(f"revision {revision!r} can change over time; pass a commit hash or a tag")
+    return revision
 
 
 class DatasetError(ValueError):
@@ -88,8 +103,7 @@ def load_from_hub(
     Raises :class:`ValueError` for a moving revision such as ``main``, and
     :class:`ImportError` if the ``hub`` extra is not installed.
     """
-    if revision.strip().lower() in _MOVING_REVISIONS:
-        raise ValueError(f"revision {revision!r} can change over time; pass a commit hash or a tag")
+    require_pinned_revision(revision)
     try:
         import datasets
     except ImportError as error:

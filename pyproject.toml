@@ -21,7 +21,17 @@ dependencies = []
 
 [project.optional-dependencies]
 # Loading datasets from the Hugging Face Hub. Not installed in CI.
-hub = ["datasets>=3.0"]
+hub = ["datasets>=3.0", "huggingface-hub>=2.5,<3"]
+# Running speech recognition models (ADR 0007). uv installs the CPU build of
+# PyTorch; uv.lock pins the exact versions. Only the ASR smoke test job
+# installs it in CI.
+asr = [
+    "huggingface-hub>=2.5,<3",
+    "soundfile>=0.14,<1",
+    "soxr>=1.2,<2",
+    "torch>=2.15,<3",
+    "transformers>=5.26,<6",
+]
 
 [project.scripts]
 thai-codeswitch-asr = "thai_codeswitch_asr.cli:main"
@@ -38,6 +48,14 @@ dev = [
     "pytest-cov>=6.0",
     "ruff>=0.15",
 ]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [build-system]
 requires = ["hatchling>=1.27"]
@@ -73,9 +91,23 @@ strict = true
 files = ["src", "tests"]
 
 [[tool.mypy.overrides]]
-# Optional dependency without type information; imported only when installed.
-module = ["datasets", "datasets.*"]
+# Optional dependencies, imported only when installed. They are treated as
+# untyped whether or not they are installed, so type checks give the same
+# result with and without the extras.
+module = [
+    "datasets",
+    "datasets.*",
+    "huggingface_hub",
+    "huggingface_hub.*",
+    "soundfile",
+    "soxr",
+    "torch",
+    "torch.*",
+    "transformers",
+    "transformers.*",
+]
 ignore_missing_imports = true
+follow_imports = "skip"
 
 [tool.pytest.ini_options]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--doctest-modules"]
