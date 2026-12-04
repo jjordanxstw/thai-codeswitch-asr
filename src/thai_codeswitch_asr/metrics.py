@@ -7,6 +7,8 @@
   whitespace ignored, divided by the number of reference characters.
 - **English-term recall**: the share of English (Latin-script) reference
   words that the hypothesis also contains, in Latin script.
+- **English density**: how much of the reference is English, used to break
+  results down into :class:`DensityBucket` ranges.
 
 The functions here take normalized text unless they say otherwise. Corpus
 results must add up :class:`~thai_codeswitch_asr.align.EditCounts` across
@@ -18,15 +20,19 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from enum import StrEnum
 
+from thai_codeswitch_asr._script import is_latin_letter
 from thai_codeswitch_asr.align import align
 from thai_codeswitch_asr.normalize import normalize
 from thai_codeswitch_asr.tokens import TokenKind, tokenize
 
 __all__ = [
+    "DensityBucket",
     "TermCounts",
     "cer_units",
     "character_error_rate",
+    "english_density",
     "english_term_recall",
     "english_terms",
     "match_terms",
@@ -187,3 +193,56 @@ def english_term_recall(
     reference_terms = english_terms(normalizer(reference))
     hypothesis_terms = english_terms(normalizer(hypothesis))
     return match_terms(reference_terms, hypothesis_terms).recall
+
+
+class DensityBucket(StrEnum):
+    """English-density ranges that results are broken down by.
+
+    The value is the label used in reports. The ranges are 0, above 0 up to
+    20%, above 20% up to 50%, and above 50%.
+    """
+
+    NONE = "0%"
+    LOW = "1-20%"
+    MEDIUM = "21-50%"
+    HIGH = ">50%"
+
+    @classmethod
+    def of(cls, density: float) -> DensityBucket:
+        """Return the bucket that an English density between 0 and 1 falls in.
+
+        >>> DensityBucket.of(0.25)
+        <DensityBucket.MEDIUM: '21-50%'>
+        """
+        if density <= 0.0:
+            return cls.NONE
+        if density <= 0.2:
+            return cls.LOW
+        if density <= 0.5:
+            return cls.MEDIUM
+        return cls.HIGH
+
+
+def english_density(text: str) -> float:
+    """Return the share of English in normalized text, measured in characters.
+
+    The density is the number of Latin letters divided by the number of
+    Latin letters plus Thai characters. Digits, spaces and other scripts are
+    not counted. Text with neither Latin letters nor Thai has density 0.
+
+    Thai and English both average about three characters per syllable, so
+    this approximates the share of speaking time spent on English, without
+    needing a Thai word segmenter (ADR 0005).
+
+    >>> english_density("deploy ก่อน")
+    0.6
+    """
+    latin_letters = 0
+    thai_characters = 0
+    for token in tokenize(text):
+        if token.kind is TokenKind.THAI:
+            thai_characters += 1
+        elif token.kind is TokenKind.LATIN:
+            latin_letters += sum(is_latin_letter(char) for char in token.text)
+    counted = latin_letters + thai_characters
+    return latin_letters / counted if counted else 0.0
