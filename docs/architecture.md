@@ -19,7 +19,7 @@ proposed ADRs in [adr/](adr/).
 | Step | Module | Input | Output |
 |---|---|---|---|
 | Normalize text | `normalize` | Raw transcript | Canonical transcript |
-| Score | `metrics` *(planned)* | Reference and hypothesis | MER, CER, English-term recall |
+| Score | `tokens`, `align`, `metrics` | Normalized reference and hypothesis | MER, CER, English-term recall and precision, English density |
 | Load data | `data` *(planned)* | Hugging Face dataset revision | 16 kHz audio and transcripts, speaker-disjoint splits |
 | Evaluate | `evaluate` *(planned)* | Model and dataset | Predictions (JSONL) and a metrics report |
 | Fine-tune | `train` *(planned)* | Config file | LoRA adapter and training logs |
@@ -40,6 +40,20 @@ The rules are covered by unit and property tests, because a normalization bug
 silently changes every reported number. The exact rules are in
 [metrics.md](metrics.md), and the reasons in
 [ADR 0004](adr/0004-text-normalization-rules.md).
+
+## Metrics
+
+Scoring follows [ADR 0002](adr/0002-mixed-error-rate-as-primary-metric.md):
+
+- `tokens` splits normalized text into Thai characters, English words and
+  numbers.
+- `align` finds a minimum-edit alignment and counts substitutions, deletions
+  and insertions, which also feeds error analysis.
+- `metrics` computes MER, CER, English-term recall and precision, and the
+  English density of each reference
+  ([ADR 0005](adr/0005-measure-english-density-by-character-share.md)).
+
+Every rule is specified in [metrics.md](metrics.md).
 
 ## Data splits *(planned)*
 

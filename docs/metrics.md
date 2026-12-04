@@ -153,3 +153,82 @@ choice; only which items are reported as errors can change.
 - errors = substitutions + deletions + insertions;
 - error rate = errors / N. It is undefined (`None`) when N is 0, and it can
   exceed 1 when there are many insertions.
+
+## 4. Per-utterance metrics
+
+All metrics are computed on normalized text, by `thai_codeswitch_asr.metrics`.
+`score_utterance()` computes all of them at once.
+
+### 4.1 Mixed error rate (MER)
+
+The primary metric. Both texts are tokenized as in section 2, aligned as in
+section 3, and
+
+```text
+MER = (substitutions + deletions + insertions) / reference tokens
+```
+
+Thai counts per character and English per word, so a wrong English word is
+one error, while an English word spelled in Thai script costs much more:
+`deploy ก่อน` against `ดีพลอย ก่อน` is 1 substitution and 5 insertions over
+5 reference tokens, an MER of 1.2.
+
+### 4.2 Character error rate (CER)
+
+For comparison with Thai-only benchmarks. The units are every character
+except whitespace, for Thai and English alike:
+
+```text
+CER = (substitutions + deletions + insertions) / reference characters
+```
+
+Whitespace is ignored because Thai spacing varies between annotators and
+models. As a result, `set up` and `setup` have a CER of 0 (MER still counts
+them as different words).
+
+### 4.3 English-term recall and precision
+
+English terms are the `latin` tokens of the normalized text. Matching
+ignores order, and each occurrence can be matched once: for every distinct
+term, the number of matches is the smaller of its counts in the reference
+and the hypothesis.
+
+```text
+recall    = matched terms / English terms in the reference
+precision = matched terms / English terms in the hypothesis
+```
+
+A term only matches when written in Latin script: `ดีพลอย` does not match
+`deploy`, and neither does a translation. Recall is undefined when the
+reference has no English terms, and precision when the hypothesis has none.
+Missed terms are the reference terms left unmatched, in reference order;
+the report lists them for error analysis.
+
+### 4.4 Empty references
+
+If the normalized reference has no tokens, MER, CER and recall are
+undefined (`None` in Python, `null` in JSON). Insertions in such an
+utterance still count towards corpus totals.
+
+## 5. English density
+
+English density measures how much of the **reference** is English, using
+the share of letters
+([ADR 0005](adr/0005-measure-english-density-by-character-share.md)):
+
+```text
+density = Latin letters / (Latin letters + Thai characters)
+```
+
+Thai characters are counted as in section 2. Digits, spaces and other
+scripts are not counted. A reference with neither has density 0. Example:
+`deploy ก่อน` has 6 Latin letters and 4 Thai characters, a density of 0.6.
+
+Each utterance falls into one bucket:
+
+| Bucket | Density |
+|---|---|
+| `0%` | exactly 0 |
+| `1-20%` | above 0, up to and including 0.2 |
+| `21-50%` | above 0.2, up to and including 0.5 |
+| `>50%` | above 0.5 |
