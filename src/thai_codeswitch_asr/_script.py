@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import functools
+import unicodedata
+
 
 def is_thai_character(char: str) -> bool:
     """Return whether ``char`` is a Thai letter, vowel, tone mark or sign.
@@ -14,6 +17,12 @@ def is_thai_character(char: str) -> bool:
         "\N{THAI CHARACTER KO KAI}" <= char <= "\N{THAI CHARACTER PHINTHU}"
         or "\N{THAI CHARACTER SARA E}" <= char <= "\N{THAI CHARACTER YAMAKKAN}"
     )
+
+
+@functools.cache
+def is_latin_letter(char: str) -> bool:
+    """Return whether ``char`` is a letter of the Latin script, such as ``a`` or ``é``."""
+    return char.isalpha() and unicodedata.name(char, "").startswith("LATIN ")
 
 
 def is_decimal_point(text: str, index: int) -> bool:
