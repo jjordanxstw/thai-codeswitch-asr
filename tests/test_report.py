@@ -6,6 +6,7 @@ from thai_codeswitch_asr.report import (
     corpus_to_dict,
     describe_run,
     format_rate,
+    markdown_table,
     render_markdown,
 )
 from thai_codeswitch_asr.scoring import CorpusScore, score_corpus
@@ -198,3 +199,12 @@ class TestDescribeRun:
         }
         assert describe_run({}) == {}
         assert "Real-time factor" not in describe_run({"runtime": {"real_time_factor": None}})
+
+
+class TestMarkdownTable:
+    def test_escapes_cells(self) -> None:
+        assert markdown_table(["a"], [["x|y\nz\\"]]) == ["| a |", "|---|", "| x\\|y z\\\\ |"]
+
+
+def test_describe_run_without_timings() -> None:
+    assert describe_run({"runtime": {"real_time_factor": 0.5}}) == {"Real-time factor": "0.500"}

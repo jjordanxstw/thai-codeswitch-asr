@@ -151,6 +151,55 @@ the run.
 `results.json` contains the normalized reference transcripts. Do not
 publish results for a dataset that is not public yet.
 
+## Comparing runs
+
+```bash
+uv run thai-codeswitch-asr report outputs/*/results.json -o reports/baselines.md
+```
+
+`report` reads results files from `evaluate` (or `score --json`) and writes
+a Markdown report; without `-o` it prints it. `--top N` sets the length of
+the ranked lists (default 10). Each file is scored again from the
+normalized texts it stores, and a file whose stored totals do not match its
+utterances is rejected as edited or truncated.
+
+The report has these sections:
+
+| Section | Content |
+|---|---|
+| Results | One row per run: model, utterances, MER, CER, English-term recall and precision, real-time factor |
+| MER by English density, English-term recall by English density | One column per run, one row per density bucket |
+| Most missed English terms | The terms missed most often over all runs, with the misses of each run |
+| Error analysis | Per run, the four tables described below |
+| Runs | Per run: results file, model and revisions, decoding, device, dataset, config and code commit |
+
+If the runs were not scored on the same utterances and references, the
+report says so and shows utterance counts next to every rate. Runs with
+`--limit` are flagged.
+
+The error analysis uses the same token alignment as MER
+([metrics.md](metrics.md), sections 2 and 3):
+
+- **Errors by script:** substitutions and deletions count under the script
+  of the reference token (Thai, English, number or other), insertions under
+  the script of the inserted token. The rows add up to the MER counts. An
+  English word spelled in Thai script shows up as one English substitution
+  plus several Thai insertions.
+- **Error regions** are maximal stretches of the alignment without a match.
+  A region pairs a stretch of the reference with what the hypothesis has in
+  its place, for example `deploy` and `ดีพลอย`.
+- **How English terms were missed:** every English reference word inside an
+  error region is counted as *written in Thai script* (the hypothesis side
+  has only Thai characters), *replaced by another word* (it has a
+  Latin-script word, a number or another script) or *left out* (it is
+  empty). Because this follows the alignment, it can differ slightly from
+  English-term recall, which ignores word order.
+- **English-term confusions:** the error regions that contain English
+  reference words, with how often each pair occurs.
+- **Substitutions within each script:** reference and hypothesis tokens of
+  the same script, such as one tone mark for another (shown on a dotted
+  circle) or `merge` for `marge`.
+
 ## Reproducing a result
 
 A result can be reproduced when:

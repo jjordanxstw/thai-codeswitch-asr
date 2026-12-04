@@ -67,6 +67,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `loader.download_release`: downloads a release from a Hugging Face
   dataset repository at a pinned revision, validates it, then downloads the
   audio of one split.
+- `thai-codeswitch-asr report` command: compares results files in a
+  Markdown report with a results table, rates by English density, the most
+  missed English terms and an error analysis per run; `results`,
+  `analysis` and `comparison` modules behind it.
 - Baseline run configs for Whisper small, medium, large-v3 and
   large-v3-turbo and three Thai fine-tunes, each pinned to a commit
   (`configs/baselines/`).

@@ -27,6 +27,7 @@ proposed ADRs in [adr/](adr/).
 | Transcribe | `backends` | Clips and a model config | Transcripts, and a description of the model and decoding |
 | Evaluate | `config`, `evaluate`, `cli` | Run config and dataset release | Hypotheses (JSONL), results (JSON) and a Markdown report |
 | Report | `jsonl`, `report`, `cli` | References and hypotheses (JSONL) | Results (JSON) and a Markdown report |
+| Compare | `results`, `analysis`, `comparison` | Results files of several runs | Results table and error analysis (Markdown) |
 | Fine-tune | `train` *(planned)* | Config file | LoRA adapter and training logs |
 
 ## Text normalization

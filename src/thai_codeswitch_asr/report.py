@@ -16,7 +16,7 @@ from thai_codeswitch_asr.align import EditCounts
 from thai_codeswitch_asr.metrics import TermCounts, UtteranceScore, english_terms
 from thai_codeswitch_asr.scoring import AggregateScore, CorpusScore
 
-__all__ = ["corpus_to_dict", "describe_run", "format_rate", "render_markdown"]
+__all__ = ["corpus_to_dict", "describe_run", "format_rate", "markdown_table", "render_markdown"]
 
 
 def _edit_counts_to_dict(counts: EditCounts) -> dict[str, Any]:
@@ -119,6 +119,11 @@ def _dataset_line(dataset: Mapping[str, Any]) -> str:
     return f"{line}, split {dataset.get('split') or 'all'}"
 
 
+def _section(metadata: Mapping[str, Any], key: str) -> Mapping[str, Any]:
+    value = metadata.get(key)
+    return value if isinstance(value, Mapping) else {}
+
+
 def describe_run(metadata: Mapping[str, Any]) -> dict[str, str]:
     """Summarize the metadata of an ``evaluate`` results file for a report.
 
@@ -129,8 +134,8 @@ def describe_run(metadata: Mapping[str, Any]) -> dict[str, str]:
     {'Run': 'tiny', 'Model': 'openai/whisper-tiny'}
     """
     lines: dict[str, str] = {}
-    run, backend = metadata.get("run", {}), metadata.get("backend", {})
-    runtime, dataset = metadata.get("runtime", {}), metadata.get("dataset")
+    run, backend = _section(metadata, "run"), _section(metadata, "backend")
+    runtime, dataset = _section(metadata, "runtime"), _section(metadata, "dataset")
     if "name" in run:
         lines["Run"] = str(run["name"])
     if backend:
@@ -142,17 +147,22 @@ def describe_run(metadata: Mapping[str, Any]) -> dict[str, str]:
         lines["Device"] = f"{backend['device']}, {backend.get('dtype', 'default precision')}"
     if dataset:
         lines["Dataset"] = _dataset_line(dataset)
-    if runtime.get("real_time_factor") is not None:
-        lines["Real-time factor"] = (
-            f"{runtime['real_time_factor']:.3f} ({runtime['transcribe_seconds']:.1f} s "
-            f"for {runtime['audio_seconds']:.1f} s of audio)"
-        )
-    config = metadata.get("config", {})
+    if run.get("limit"):
+        lines["Limit"] = f"first {run['limit']} utterances only"
+    factor = runtime.get("real_time_factor")
+    if isinstance(factor, int | float):
+        lines["Real-time factor"] = f"{factor:.3f}"
+        if {"transcribe_seconds", "audio_seconds"} <= runtime.keys():
+            lines["Real-time factor"] += (
+                f" ({runtime['transcribe_seconds']:.1f} s for "
+                f"{runtime['audio_seconds']:.1f} s of audio)"
+            )
+    config = _section(metadata, "config")
     if config.get("path"):
         lines["Config"] = f"{config['path']} (sha256 {str(config.get('sha256'))[:12]})"
     if "tool" in metadata:
         code = f"{metadata['tool']} {metadata.get('version', '')}".strip()
-        git = metadata.get("git")
+        git = _section(metadata, "git")
         if git:
             code += f", commit {_short(git['commit'])}"
             code += " with uncommitted changes" if git.get("dirty") else ""
@@ -167,7 +177,12 @@ def _cell(text: str) -> str:
     return text.replace("\\", "\\\\").replace("|", "\\|").replace("\n", " ")
 
 
-def _table(header: list[str], rows: list[list[str]]) -> list[str]:
+def markdown_table(header: list[str], rows: list[list[str]]) -> list[str]:
+    """Return the lines of a Markdown table; cells are escaped.
+
+    >>> markdown_table(["Run", "MER"], [["tiny", "12.50%"]])
+    ['| Run | MER |', '|---|---|', '| tiny | 12.50% |']
+    """
     lines = [
         "| " + " | ".join(header) + " |",
         "|" + "|".join("---" for _ in header) + "|",
@@ -254,13 +269,13 @@ def render_markdown(
     if metadata:
         lines += [*_metadata_lines(metadata), ""]
     lines += ["## Overall", ""]
-    lines += [*_table(["Metric", "Value"], _summary_rows(corpus.overall)), ""]
+    lines += [*markdown_table(["Metric", "Value"], _summary_rows(corpus.overall)), ""]
     lines += [
         "Corpus rates are total edits divided by total reference length.",
         "",
         "## By English density",
         "",
-        *_table(
+        *markdown_table(
             ["English density", "Utterances", "Tokens", "MER", "CER", "Term recall"],
             _bucket_rows(corpus),
         ),
@@ -270,13 +285,13 @@ def render_markdown(
     ]
     worst = _worst_rows(corpus, top)
     if worst:
-        lines += _table(["ID", "MER", "Reference", "Hypothesis"], worst)
+        lines += markdown_table(["ID", "MER", "Reference", "Hypothesis"], worst)
     else:
         lines.append("No utterance has errors.")
     lines += ["", f"## Most missed English terms (top {top})", ""]
     missed = _missed_term_rows(corpus, top)
     if missed:
-        lines += _table(["Term", "Missed", "In references"], missed)
+        lines += markdown_table(["Term", "Missed", "In references"], missed)
     else:
         lines.append("No English term was missed.")
     return "\n".join(lines) + "\n"
