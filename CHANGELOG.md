@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Typed package skeleton managed with uv, with Ruff, mypy, pytest and
   pre-commit.
 - CI for lint, type checks and tests on Python 3.11 to 3.13, plus Dependabot.
+- Opt-in smoke test (`pytest -m asr`) that runs `openai/whisper-tiny` on
+  synthetic audio through the `evaluate` and `report` commands, and an
+  "ASR smoke test" workflow that runs it when the evaluation code or the
+  dependencies change.
 - README, architecture overview, data collection policy, decision records and
   contributing guide.
 - `normalize` module: removes invisible characters, repairs Thai typing

@@ -217,6 +217,25 @@ On the same machine, a CPU `float32` run then gives identical hypotheses.
 Other processors or GPUs can change floating-point rounding, which in rare
 cases changes a decoded token.
 
+## Smoke test
+
+`tests/test_asr_smoke.py` runs the real stack end to end: it generates
+synthetic clips (tones, silence and noise; mono and stereo; 16 and 8 kHz;
+WAV and FLAC; one clip over 30 seconds), then runs `openai/whisper-tiny`
+at a pinned commit through `evaluate` and `report`. The transcripts of
+synthetic audio are meaningless, so it checks the shape of the outputs and
+that a clip's transcript does not depend on its batch, never accuracy.
+
+```bash
+uv sync --extra asr
+uv run pytest -m asr
+```
+
+It is not part of the default `pytest` run. The "ASR smoke test" workflow
+runs it on pushes and pull requests that change the evaluation code, the
+backends or the dependencies, and on request; it caches the downloaded
+model.
+
 ## From Python
 
 ```python

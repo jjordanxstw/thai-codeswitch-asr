@@ -141,6 +141,8 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
         Whisper variants and Thai fine-tunes
         ([docs/evaluation.md](docs/evaluation.md))
   - [x] Results table and error analysis across runs (`report` command)
+  - [x] Opt-in smoke test and CI workflow with a tiny Whisper model on
+        synthetic audio
   - [ ] Run the baselines on the first evaluation set release and publish
         the results table (needs Phase 2)
 - [ ] **Phase 4 - Fine-tuning:** LoRA fine-tuning, ablations on data mix and
@@ -183,7 +185,14 @@ ones:
   [ADR 0007](docs/adr/0007-pluggable-speech-recognition-backends.md).
 
 Core CI installs neither; the unit tests replace the heavy libraries with
-small fakes.
+small fakes. An opt-in smoke test runs a real tiny Whisper model on
+synthetic audio (no recordings of people); a separate CI workflow runs it
+when the evaluation code or the dependencies change:
+
+```bash
+uv sync --extra asr
+uv run pytest -m asr
+```
 
 ## Data and ethics
 
