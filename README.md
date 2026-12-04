@@ -1,3 +1,110 @@
 # thai-codeswitch-asr
 
-Benchmark and fine-tune speech recognition for Thai-English code-switched speech.
+[![CI](https://github.com/jjordanxstw/thai-codeswitch-asr/actions/workflows/ci.yml/badge.svg)](https://github.com/jjordanxstw/thai-codeswitch-asr/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue.svg)](pyproject.toml)
+
+Speech recognition for the way Thai people talk at work: Thai sentences full
+of English words. This project builds an evaluation set of Thai-English
+code-switched speech, benchmarks existing models on it, fine-tunes a better
+one, and publishes the data and the model.
+
+> **Status:** early development. The project skeleton and CI are in place;
+> work starts at [Phase 1](#roadmap).
+
+## Why
+
+> เดี๋ยว deploy ขึ้น production ก่อน แล้วค่อย review PR นะ
+
+Sentences like this are normal in Thai workplaces, especially in tech. Most
+speech recognition models handle them badly: they spell English words in Thai
+script ("ดีพลอย"), translate them, or drop them. That breaks meeting notes,
+voice assistants and voice avatars that need to understand how people really
+speak.
+
+Goals:
+
+- **A public evaluation set** of consented, code-switched Thai speech.
+- **A fair benchmark** of existing models, broken down by how much English
+  each utterance contains.
+- **A fine-tuned model** that makes fewer mistakes on English terms without
+  getting worse on pure Thai.
+- **Reproducible results:** every number traces back to a config, a commit, a
+  dataset version and a model version.
+
+## Approach
+
+```text
+collect and consent  ->  normalize text  ->  benchmark baselines  ->  fine-tune (LoRA)  ->  evaluate  ->  release
+   (real speech +         (scripts,            (Whisper variants,      (data mix and          (same          (Hugging Face
+    synthetic TTS)         numbers, spacing)    Thai fine-tunes)        ablations)             metrics)       Hub + write-up)
+```
+
+## Metrics
+
+Thai is written without spaces between words, so word error rate depends on
+which word segmenter you use. Following code-switching ASR research, the main
+metric is a **mixed error rate (MER)**: Thai is scored per character and
+English per word. Details are in
+[ADR 0002](docs/adr/0002-mixed-error-rate-as-primary-metric.md).
+
+| Metric | What it shows |
+|---|---|
+| MER | Overall accuracy on mixed Thai-English speech (primary) |
+| CER | Character error rate, for comparison with Thai-only benchmarks |
+| English-term recall | Share of English terms recognised correctly, in Latin script |
+| By English density | All of the above for utterances with 0%, 1-20%, 21-50% and over 50% English |
+
+## Roadmap
+
+- [x] **Phase 0 - Foundations:** uv project, Ruff, mypy, pytest, pre-commit,
+      CI, docs
+- [ ] **Phase 1 - Normalization and metrics:** Thai and Latin script handling,
+      number and punctuation rules, MER, CER and English-term recall, with
+      unit tests
+- [ ] **Phase 2 - Evaluation set:** recording protocol and consent form, the
+      first hours of real speech, synthetic augmentation with TTS, dataset
+      card, release on the Hugging Face Hub
+- [ ] **Phase 3 - Baselines:** benchmark open models (Whisper variants and
+      Thai fine-tunes), results table and error analysis
+- [ ] **Phase 4 - Fine-tuning:** LoRA fine-tuning, ablations on data mix and
+      synthetic share, experiment tracking
+- [ ] **Phase 5 - Release:** model and model card on the Hub, a write-up of
+      the results, an integration example
+
+## Repository layout
+
+```text
+src/thai_codeswitch_asr/   Library code: normalization, metrics, data, evaluation, training
+tests/                     Unit tests
+docs/                      Architecture, data collection policy, decision records
+```
+
+Folders for experiment configs, pipeline scripts and reports are added in the
+phase that needs them. See [docs/architecture.md](docs/architecture.md).
+
+## Development
+
+Requires [uv](https://docs.astral.sh/uv/).
+
+```bash
+uv sync                      # create .venv and install dev tools
+uv run pre-commit install    # run Ruff and file checks on every commit
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+uv run mypy
+```
+
+Heavy dependencies (PyTorch, Transformers, PEFT) arrive as an optional
+dependency group in Phases 3 and 4, so the core library stays light.
+
+## Data and ethics
+
+Every recording is collected with informed, written consent, and personal
+information is removed before release. Synthetic speech is never used in the
+test split. See [docs/data-collection.md](docs/data-collection.md).
+
+## License
+
+The code is released under the [MIT](LICENSE) license. The dataset and the
+model will each carry their own license, stated on their Hugging Face pages.
