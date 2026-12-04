@@ -58,7 +58,8 @@ Collected per speaker, all optional except the ID:
 - Recordings stay in a private Hugging Face dataset repository until they
   have passed the personal-information review.
 - Public releases are versioned, and each has a dataset card describing
-  sources, speakers, splits and known limitations.
+  sources, speakers, splits and known limitations
+  ([template](templates/dataset-card.md)).
 
 ## Withdrawal
 

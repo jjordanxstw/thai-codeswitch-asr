@@ -41,6 +41,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   information and checks English-density coverage before recording.
 - Bilingual Thai and English consent form template, following the data
   collection policy and the PDPA (`docs/templates/consent-form.md`).
+- Hugging Face dataset card template (`docs/templates/dataset-card.md`).
 - `docs/metrics.md`, the exact specification of normalization,
   tokenization, alignment, the metrics and corpus aggregation.
 
