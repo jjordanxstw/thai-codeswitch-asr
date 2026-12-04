@@ -4,13 +4,16 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
+from thai_codeswitch_asr._script import is_thai_character
 from thai_codeswitch_asr.normalize import (
     STEPS,
     fix_thai_typing_errors,
     fold_fullwidth,
     lowercase,
     normalize,
+    normalize_spacing,
     remove_format_characters,
+    remove_punctuation,
     to_ascii_digits,
     to_nfc,
 )
@@ -186,6 +189,137 @@ class TestFixThaiTypingErrors:
         assert unicodedata.is_normalized("NFC", fix_thai_typing_errors(text))
 
 
+class TestRemovePunctuation:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            pytest.param("ok,thanks", "ok thanks", id="comma"),
+            pytest.param("จริงเหรอ?", "จริงเหรอ ", id="question-mark"),
+            pytest.param('"deploy"', " deploy ", id="quotes"),
+            pytest.param("real-time", "real time", id="hyphen"),
+            pytest.param("ci/cd", "ci cd", id="slash"),
+            pytest.param("50%", "50 ", id="percent-sign"),
+            pytest.param("฿100", " 100", id="baht-sign"),
+            pytest.param("ok 👍", "ok  ", id="emoji"),
+            pytest.param("m\N{SUPERSCRIPT TWO}", "m ", id="superscript"),
+            pytest.param("๏ข่าว๚ะ", " ข่าว ะ", id="thai-punctuation"),
+        ],
+    )
+    def test_replaces_punctuation_and_symbols_with_spaces(self, text: str, expected: str) -> None:
+        assert remove_punctuation(text) == expected
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            pytest.param("1,000", "1000", id="thousands"),
+            pytest.param("12,345,678", "12345678", id="millions"),
+            pytest.param("1,500.75", "1500.75", id="with-decimals"),
+            pytest.param("1,5", "1 5", id="not-a-group-of-three"),
+            pytest.param("1,0000", "1 0000", id="group-of-four"),
+            pytest.param("a,000", "a 000", id="no-digit-before"),
+        ],
+    )
+    def test_removes_only_commas_that_group_thousands(self, text: str, expected: str) -> None:
+        assert remove_punctuation(text) == expected
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            pytest.param("3.5", "3.5", id="decimal"),
+            pytest.param("v2.0.1", "v2.0.1", id="version"),
+            pytest.param("node.js", "node js", id="between-letters"),
+            pytest.param("เสร็จแล้ว.", "เสร็จแล้ว ", id="full-stop"),
+            pytest.param("5.", "5 ", id="after-last-digit"),
+            pytest.param(".5", " 5", id="before-first-digit"),
+        ],
+    )
+    def test_keeps_points_only_between_digits(self, text: str, expected: str) -> None:
+        assert remove_punctuation(text) == expected
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            pytest.param("don't", "dont", id="ascii-apostrophe"),
+            pytest.param("don\N{RIGHT SINGLE QUOTATION MARK}t", "dont", id="typographic"),
+            pytest.param("'quoted'", " quoted ", id="quote-marks"),
+        ],
+    )
+    def test_removes_apostrophes_inside_words_only(self, text: str, expected: str) -> None:
+        assert remove_punctuation(text) == expected
+
+    def test_treats_paiyannoi_as_punctuation(self) -> None:
+        assert remove_punctuation("กรุงเทพฯ") == "กรุงเทพ "
+
+    def test_keeps_the_repetition_mark(self) -> None:
+        assert remove_punctuation("ดีๆ") == "ดีๆ"
+
+    def test_keeps_thai_combining_marks(self) -> None:
+        text = "เดี๋ยวนี้ น้ำ สิทธิ์"
+        assert remove_punctuation(text) == text
+
+    def test_keeps_whitespace(self) -> None:
+        assert remove_punctuation("a\tb\nc") == "a\tb\nc"
+
+
+class TestNormalizeSpacing:
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            pytest.param("ใช้api", "ใช้ api", id="thai-then-latin"),
+            pytest.param("apiตัวใหม่", "api ตัวใหม่", id="latin-then-thai"),
+            pytest.param("ราคา100บาท", "ราคา 100 บาท", id="digits"),
+            pytest.param("เวอร์ชัน3.5ครับ", "เวอร์ชัน 3.5 ครับ", id="decimal"),
+            pytest.param("deployขึ้นproductionก่อน", "deploy ขึ้น production ก่อน", id="several"),
+        ],
+    )
+    def test_separates_thai_from_latin_and_digits(self, text: str, expected: str) -> None:
+        assert normalize_spacing(text) == expected
+
+    def test_keeps_spaces_between_thai_phrases(self) -> None:
+        assert normalize_spacing("ไปกินข้าว แล้วค่อยกลับ") == "ไปกินข้าว แล้วค่อยกลับ"
+
+    def test_does_not_split_thai_words(self) -> None:
+        assert normalize_spacing("เดี๋ยวนี้") == "เดี๋ยวนี้"
+
+    def test_keeps_latin_letters_and_digits_together(self) -> None:
+        assert normalize_spacing("covid19 gpt4") == "covid19 gpt4"
+
+    def test_keeps_latin_combining_mark_with_its_letter(self) -> None:
+        text = "ร้านcafe\N{COMBINING ACUTE ACCENT}"
+        assert normalize_spacing(text) == "ร้าน cafe\N{COMBINING ACUTE ACCENT}"
+
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            pytest.param("ดีๆ", "ดี ๆ", id="attached"),
+            pytest.param("ดี ๆ", "ดี ๆ", id="already-spaced"),
+            pytest.param("เด็กๆชอบ", "เด็ก ๆ ชอบ", id="followed-by-word"),
+            pytest.param("ต่าง  ๆ  นานา", "ต่าง ๆ นานา", id="extra-spaces"),
+            pytest.param("testๆ", "test ๆ", id="after-latin"),
+        ],
+    )
+    def test_puts_one_space_around_the_repetition_mark(self, text: str, expected: str) -> None:
+        assert normalize_spacing(text) == expected
+
+    def test_collapses_and_strips_whitespace(self) -> None:
+        text = f"  a\t\tb\n c{NO_BREAK_SPACE}d\N{IDEOGRAPHIC SPACE}e  "
+        assert normalize_spacing(text) == "a b c d e"
+
+    def test_empty_and_blank_text_become_empty(self) -> None:
+        assert normalize_spacing("") == ""
+        assert normalize_spacing(" \t\n") == ""
+
+
+class TestIsThaiCharacter:
+    @pytest.mark.parametrize("char", ["ก", "ฮ", "ะ", "ั", "ำ", "เ", "ๆ", "่", "์", "ฯ"])
+    def test_accepts_thai_letters_vowels_and_marks(self, char: str) -> None:
+        assert is_thai_character(char)
+
+    @pytest.mark.parametrize("char", ["๑", "฿", "๏", "๚", "a", "1", " ", "."])
+    def test_rejects_digits_symbols_and_other_scripts(self, char: str) -> None:
+        assert not is_thai_character(char)
+
+
 class TestNormalizePipeline:
     def test_applies_steps_in_order(self) -> None:
         text = f"{FULLWIDTH_API}{ZERO_WIDTH_SPACE} ๒ ตัว"
@@ -199,9 +333,65 @@ class TestNormalizePipeline:
         text = "ป" + MAI_EK + ZERO_WIDTH_SPACE + SARA_U
         assert normalize(text) == "ป" + SARA_U + MAI_EK
 
+    @pytest.mark.parametrize(
+        ("text", "expected"),
+        [
+            pytest.param(
+                "เดี๋ยว Deploy ขึ้น Production ก่อน แล้วค่อย Review PR นะ",
+                "เดี๋ยว deploy ขึ้น production ก่อน แล้วค่อย review pr นะ",
+                id="code-switched-sentence",
+            ),
+            pytest.param(
+                "ประชุม๙โมงนะครับ, อย่าลืมเปิดZoom!",
+                "ประชุม 9 โมงนะครับ อย่าลืมเปิด zoom",
+                id="thai-digit-and-attached-english",
+            ),
+            pytest.param(
+                "งบ ๑,๒๐๐,๐๐๐ บาท (ประมาณ 1.2 ล้าน)",
+                "งบ 1200000 บาท ประมาณ 1.2 ล้าน",
+                id="numbers",
+            ),
+            pytest.param(
+                "เด็กๆชอบใช้ ChatGPT ทำการบ้านเเล้ว",
+                "เด็ก ๆ ชอบใช้ chatgpt ทำการบ้านแล้ว",
+                id="repetition-mark-and-typing-variant",
+            ),
+            pytest.param(
+                "ไป\N{ZERO WIDTH SPACE}กรุงเทพฯ\N{ZERO WIDTH SPACE}กัน",
+                "ไปกรุงเทพ กัน",
+                id="zero-width-space-and-paiyannoi",
+            ),
+            pytest.param("", "", id="empty"),
+            pytest.param(" ... !!! ", "", id="punctuation-only"),
+        ],
+    )
+    def test_normalizes_realistic_transcripts(self, text: str, expected: str) -> None:
+        assert normalize(text) == expected
+
+    @pytest.mark.parametrize(
+        ("left", "right"),
+        [
+            pytest.param("ดีๆ", "ดี ๆ", id="repetition-mark-spacing"),
+            pytest.param("Deploy!", "deploy", id="case-and-punctuation"),
+            pytest.param("เเก้", "แก้", id="typing-variant"),
+            pytest.param("๒๐๒๖", "2026", id="thai-digits"),
+            pytest.param("ใช้API", "ใช้ api", id="script-boundary"),
+        ],
+    )
+    def test_equivalent_spellings_normalize_to_the_same_text(self, left: str, right: str) -> None:
+        assert normalize(left) == normalize(right)
+
     @given(st.text())
     def test_output_is_nfc(self, text: str) -> None:
         assert unicodedata.is_normalized("NFC", normalize(text))
+
+    @given(st.text())
+    def test_output_has_no_extra_spaces_or_uppercase(self, text: str) -> None:
+        result = normalize(text)
+        assert result == result.strip()
+        assert "  " not in result
+        assert all(char == " " for char in result if char.isspace())
+        assert result == result.lower()
 
     @given(st.text())
     def test_output_has_no_format_characters_or_non_ascii_digits(self, text: str) -> None:
