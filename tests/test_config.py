@@ -1,8 +1,16 @@
+import hashlib
+from pathlib import Path
 from typing import Any
 
 import pytest
 
-from thai_codeswitch_asr.config import ConfigError, Options
+from thai_codeswitch_asr.config import (
+    ConfigError,
+    Options,
+    RunConfig,
+    load_run_config,
+    parse_run_config,
+)
 
 
 def options(**table: Any) -> Options:
@@ -91,3 +99,104 @@ class TestFinish:
         reader.string("model")
         with pytest.raises(ConfigError, match=r"^\[backend\]: unknown option 'beams', 'langauge'$"):
             reader.finish()
+
+
+class TestTable:
+    def test_returns_a_table(self) -> None:
+        assert options(backend={"type": "whisper"}).table("backend") == {"type": "whisper"}
+
+    def test_required(self) -> None:
+        with pytest.raises(ConfigError, match="'backend' is required"):
+            options().table("backend")
+
+    def test_rejects_other_types(self) -> None:
+        with pytest.raises(ConfigError, match="'backend' must be a table"):
+            options(backend="whisper").table("backend")
+
+
+VALID = """\
+# Baseline run
+name = "whisper-small"
+batch_size = 4
+seed = 1
+
+[backend]
+type = "whisper"
+model = "openai/whisper-small"
+revision = "973afd24965f72e36ca33b3055d56a652f456b4d"
+"""
+
+
+class TestParseRunConfig:
+    def test_defaults(self) -> None:
+        config = parse_run_config({"name": "tiny", "backend": {"type": "whisper"}})
+        assert config == RunConfig(name="tiny", backend={"type": "whisper"})
+        assert (config.batch_size, config.seed, config.path, config.sha256) == (8, 0, None, None)
+
+    def test_backend_table_is_read_only(self) -> None:
+        config = parse_run_config({"name": "tiny", "backend": {"type": "whisper"}})
+        with pytest.raises(TypeError):
+            config.backend["type"] = "other"  # type: ignore[index]
+
+    def test_to_dict(self) -> None:
+        config = parse_run_config(
+            {"name": "tiny", "batch_size": 2, "seed": 3, "backend": {"type": "whisper"}}
+        )
+        assert config.to_dict() == {
+            "name": "tiny",
+            "batch_size": 2,
+            "seed": 3,
+            "backend": {"type": "whisper"},
+        }
+
+    @pytest.mark.parametrize("name", ["Whisper", "-x", "a b", "x" * 65, "ไทย"])
+    def test_rejects_bad_names(self, name: str) -> None:
+        with pytest.raises(ConfigError, match="'name' must be 1-64 lower-case letters"):
+            parse_run_config({"name": name, "backend": {}})
+
+    def test_accepts_dots_and_dashes(self) -> None:
+        assert parse_run_config({"name": "whisper-large-v3.1_b", "backend": {}}).name
+
+    def test_rejects_zero_batch_size_and_negative_seed(self) -> None:
+        with pytest.raises(ConfigError, match="'batch_size' must be at least 1"):
+            parse_run_config({"name": "x", "batch_size": 0, "backend": {}})
+        with pytest.raises(ConfigError, match="'seed' must be at least 0"):
+            parse_run_config({"name": "x", "seed": -1, "backend": {}})
+
+    def test_rejects_unknown_keys(self) -> None:
+        with pytest.raises(ConfigError, match=r"^config: unknown option 'batchsize'$"):
+            parse_run_config({"name": "x", "batchsize": 2, "backend": {}})
+
+
+class TestLoadRunConfig:
+    def test_reads_a_file_and_records_its_hash(self, tmp_path: Path) -> None:
+        path = tmp_path / "whisper-small.toml"
+        path.write_bytes(VALID.encode())
+        config = load_run_config(path)
+        assert config.name == "whisper-small"
+        assert (config.batch_size, config.seed) == (4, 1)
+        assert config.backend["model"] == "openai/whisper-small"
+        assert config.path == path
+        assert config.sha256 == hashlib.sha256(VALID.encode()).hexdigest()
+
+    def test_invalid_toml(self, tmp_path: Path) -> None:
+        path = tmp_path / "broken.toml"
+        path.write_text('name = "x\n', encoding="utf-8")
+        with pytest.raises(ConfigError, match=r"broken\.toml: not a valid UTF-8 TOML file"):
+            load_run_config(path)
+
+    def test_not_utf8(self, tmp_path: Path) -> None:
+        path = tmp_path / "latin1.toml"
+        path.write_bytes('name = "caf\N{LATIN SMALL LETTER E WITH ACUTE}"'.encode("latin-1"))
+        with pytest.raises(ConfigError, match="not a valid UTF-8 TOML file"):
+            load_run_config(path)
+
+    def test_invalid_settings_name_the_file(self, tmp_path: Path) -> None:
+        path = tmp_path / "run.toml"
+        path.write_text('name = "x"\n', encoding="utf-8")
+        with pytest.raises(ConfigError, match=r"run\.toml: config: 'backend' is required"):
+            load_run_config(path)
+
+    def test_missing_file(self, tmp_path: Path) -> None:
+        with pytest.raises(FileNotFoundError):
+            load_run_config(tmp_path / "absent.toml")
