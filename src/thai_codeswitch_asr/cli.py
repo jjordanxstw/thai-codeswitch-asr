@@ -5,6 +5,8 @@
   writes the results as JSON and as a Markdown report.
 - ``thai-codeswitch-asr validate-dataset`` checks a dataset manifest and
   speakers file and summarizes each split.
+- ``thai-codeswitch-asr check-prompts`` checks prompt sentences for
+  personal information and English-density coverage before recording.
 """
 
 from __future__ import annotations
@@ -24,6 +26,7 @@ from thai_codeswitch_asr.jsonl import JsonlError, read_transcripts
 from thai_codeswitch_asr.manifest import Split, Utterance, validate_dataset
 from thai_codeswitch_asr.metrics import DensityBucket, english_density
 from thai_codeswitch_asr.normalize import normalize
+from thai_codeswitch_asr.prompts import check_prompts
 from thai_codeswitch_asr.report import corpus_to_dict, format_rate, render_markdown
 from thai_codeswitch_asr.scoring import CorpusScore, score_corpus
 
@@ -87,6 +90,25 @@ def build_parser() -> argparse.ArgumentParser:
     validate.add_argument("manifest", type=Path, help="manifest JSONL file")
     validate.add_argument("--speakers", type=Path, metavar="PATH", help="speakers JSONL file")
     validate.set_defaults(handler=_run_validate)
+
+    prompts = commands.add_parser(
+        "check-prompts",
+        help="check prompt sentences before recording",
+        description=(
+            "Check a prompts JSONL file for format problems, duplicates and anything that "
+            "looks like personal information, and check that every English-density bucket "
+            "holds enough prompts. See docs/prompts.md."
+        ),
+    )
+    prompts.add_argument("prompts", type=Path, help="prompts JSONL file")
+    prompts.add_argument(
+        "--min-share",
+        type=float,
+        default=0.1,
+        metavar="FRACTION",
+        help="minimum share of prompts in each English-density bucket (default: 0.1)",
+    )
+    prompts.set_defaults(handler=_run_check_prompts)
     return parser
 
 
@@ -184,6 +206,21 @@ def _run_validate(args: argparse.Namespace) -> int:
     print(f"{args.manifest.as_posix()}: valid")
     for line in _split_summary(result.utterances):
         print(line)
+    return 0
+
+
+def _run_check_prompts(args: argparse.Namespace) -> int:
+    if not 0.0 <= args.min_share <= 1.0:
+        raise InputError("--min-share must be between 0 and 1")
+    result = check_prompts(args.prompts, min_share=args.min_share)
+    for issue in result.issues:
+        print(f"{PROGRAM}: {issue}", file=sys.stderr)
+    density = ", ".join(f"{bucket.value} {count}" for bucket, count in result.bucket_counts.items())
+    print(f"{args.prompts.as_posix()}: {len(result.prompts)} prompts")
+    print(f"English density: {density}")
+    if not result.ok:
+        print(f"{PROGRAM}: error: {len(result.issues)} problems found", file=sys.stderr)
+        return 1
     return 0
 
 
