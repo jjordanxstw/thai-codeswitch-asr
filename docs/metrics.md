@@ -104,3 +104,27 @@ normalized text:
 - Numbers are not verbalized: `100` and `ร้อย` are different.
 - Terms that differ only in symbols, such as `C++` and `C#`, both become
   `c`.
+
+## 2. Tokenization
+
+`thai_codeswitch_asr.tokens.tokenize()` splits normalized text into the
+units that the mixed error rate counts:
+
+| Kind | Unit | Examples |
+|---|---|---|
+| `thai` | One Thai code point: consonant, vowel, tone mark or sign | `น้ำ` → `น`, `้`, `ำ` |
+| `latin` | A word containing at least one Latin letter | `deploy`, `covid19`, `v2.0.1` |
+| `number` | A word of digits, with decimal points between digits | `2026`, `3.5` |
+| `other` | A word in another script, or a leftover symbol | `привет` |
+
+- A word is a maximal run of letters, digits and combining marks that are
+  not Thai. A point between two digits stays inside the word.
+- Whitespace separates tokens and is never a token itself.
+- Thai is counted per code point, not per grapheme cluster, so a wrong or
+  missing tone mark is one error. This matches how character error rate is
+  usually computed for Thai.
+- Latin-script words are treated as English. Normalization has already
+  lower-cased them.
+
+Example: `ใช้ api 2 ตัว` gives `ใ`, `ช`, `้`, `api`, `2`, `ต`, `ั`, `ว`
+(eight tokens: six Thai, one Latin, one number).
