@@ -91,7 +91,15 @@ uv run thai-codeswitch-asr evaluate configs/baselines/whisper-small.toml --datas
 The command transcribes the test split, scores it and writes the
 hypotheses, a results JSON file with everything needed to reproduce the run
 (config, model and dataset revisions, decoding options, code commit,
-runtime) and a Markdown report. See [docs/evaluation.md](docs/evaluation.md).
+runtime) and a Markdown report. Compare runs with `report`, which writes a
+results table, rates by English density and an error analysis of English
+terms and substitutions:
+
+```bash
+uv run thai-codeswitch-asr report outputs/*/results.json -o reports/baselines.md
+```
+
+See [docs/evaluation.md](docs/evaluation.md).
 
 The same is available from Python:
 
@@ -132,6 +140,7 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
   - [x] Evaluation harness with a Whisper backend, and pinned configs for
         Whisper variants and Thai fine-tunes
         ([docs/evaluation.md](docs/evaluation.md))
+  - [x] Results table and error analysis across runs (`report` command)
   - [ ] Run the baselines on the first evaluation set release and publish
         the results table (needs Phase 2)
 - [ ] **Phase 4 - Fine-tuning:** LoRA fine-tuning, ablations on data mix and
