@@ -2,7 +2,12 @@ import json
 
 import pytest
 
-from thai_codeswitch_asr.report import corpus_to_dict, format_rate, render_markdown
+from thai_codeswitch_asr.report import (
+    corpus_to_dict,
+    describe_run,
+    format_rate,
+    render_markdown,
+)
 from thai_codeswitch_asr.scoring import CorpusScore, score_corpus
 
 
@@ -122,3 +127,74 @@ class TestRenderMarkdown:
         report = render_markdown(corpus)
         assert report.endswith("\n")
         assert not report.endswith("\n\n")
+
+
+COMMIT = "169d4a4341b33bc18d8881c4b69c2e104e1cc0af"
+METADATA = {
+    "tool": "thai-codeswitch-asr",
+    "version": "0.1.0",
+    "run": {"name": "whisper-tiny", "created": "2026-12-04T10:00:00+00:00"},
+    "config": {"path": "configs/tiny.toml", "sha256": "ab" * 32},
+    "git": {"commit": "e" * 40, "dirty": False},
+    "backend": {
+        "type": "whisper",
+        "model": "openai/whisper-tiny",
+        "revision": COMMIT,
+        "resolved_revision": COMMIT,
+        "decoding": {"language": "th", "num_beams": 1, "max_new_tokens": None},
+        "device": "cpu",
+        "dtype": "float32",
+    },
+    "dataset": {"source": "local", "path": "data/release", "split": "test"},
+    "runtime": {"real_time_factor": 0.25, "transcribe_seconds": 2.0, "audio_seconds": 8.0},
+}
+
+
+class TestDescribeRun:
+    def test_summarizes_an_evaluation(self) -> None:
+        assert describe_run(METADATA) == {
+            "Run": "whisper-tiny",
+            "Model": "openai/whisper-tiny at 169d4a4341b3",
+            "Decoding": "language=th, num_beams=1, max_new_tokens=None",
+            "Device": "cpu, float32",
+            "Dataset": "data/release, split test",
+            "Real-time factor": "0.250 (2.0 s for 8.0 s of audio)",
+            "Config": "configs/tiny.toml (sha256 abababababab)",
+            "Code": "thai-codeswitch-asr 0.1.0, commit eeeeeeeeeeee",
+            "Created": "2026-12-04T10:00:00+00:00",
+        }
+
+    def test_tag_with_its_commit_and_a_hub_dataset(self) -> None:
+        metadata = {
+            "backend": {"model": "m", "revision": "v1.0", "resolved_revision": "f" * 40},
+            "dataset": {
+                "source": "hub",
+                "repo_id": "user/thai-cs",
+                "revision": "v0.1.0",
+                "commit": "a" * 40,
+                "split": None,
+            },
+        }
+        lines = describe_run(metadata)
+        assert lines["Model"] == "m at v1.0 (commit ffffffffffff)"
+        assert lines["Dataset"] == "user/thai-cs at v0.1.0 (commit aaaaaaaaaaaa), split all"
+
+    def test_hub_dataset_without_commit(self) -> None:
+        metadata = {
+            "dataset": {"source": "hub", "repo_id": "u/d", "revision": "v1", "split": "test"}
+        }
+        assert describe_run(metadata)["Dataset"] == "u/d at v1, split test"
+
+    def test_backend_without_model_or_revision(self) -> None:
+        assert describe_run({"backend": {"type": "fake"}}) == {"Model": "fake"}
+
+    def test_uncommitted_changes_are_flagged(self) -> None:
+        metadata = {"tool": "t", "version": "1", "git": {"commit": "abc", "dirty": True}}
+        assert describe_run(metadata)["Code"] == "t 1, commit abc with uncommitted changes"
+
+    def test_score_results_and_missing_parts(self) -> None:
+        assert describe_run({"tool": "thai-codeswitch-asr", "version": "0.1.0"}) == {
+            "Code": "thai-codeswitch-asr 0.1.0"
+        }
+        assert describe_run({}) == {}
+        assert "Real-time factor" not in describe_run({"runtime": {"real_time_factor": None}})
