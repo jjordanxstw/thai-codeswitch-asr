@@ -446,3 +446,53 @@ class TestEvaluate:
         monkeypatch.setitem(sys.modules, "soundfile", None)
         assert main(["evaluate", str(evaluation.config), "--dataset", "release"]) == 1
         assert "needs the 'asr' extra" in capsys.readouterr().err
+
+
+class TestReport:
+    def results_files(self, tmp_path: Path) -> list[Path]:
+        references = write_jsonl(tmp_path / "refs.jsonl", REFERENCES)
+        paths = []
+        for name, hypotheses in [("good", REFERENCES), ("bad", HYPOTHESES)]:
+            hyps = write_jsonl(tmp_path / f"{name}-hyps.jsonl", hypotheses)
+            path = tmp_path / name / "results.json"
+            assert main(["score", str(references), str(hyps), "--json", str(path)]) == 0
+            paths.append(path)
+        return paths
+
+    def test_prints_the_report(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        paths = self.results_files(tmp_path)
+        capsys.readouterr()
+        assert main(["report", *map(str, paths)]) == 0
+        output = capsys.readouterr().out
+        assert output.startswith("# Benchmark report\n\n2 runs.")
+        assert "| good | n/a | 3 | 0.00% |" in output
+        assert "### bad" in output
+
+    def test_writes_the_report_to_a_file(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        paths = self.results_files(tmp_path)
+        output = tmp_path / "reports" / "baselines.md"
+        assert main(["report", *map(str, paths), "-o", str(output), "--top", "1"]) == 0
+        assert f"wrote a report on 2 runs to {output.as_posix()}" in capsys.readouterr().out
+        report = output.read_text(encoding="utf-8")
+        assert "## Most missed English terms (top 1)" in report
+        assert b"\r\n" not in output.read_bytes()
+
+    def test_rejects_negative_top(self, tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+        paths = self.results_files(tmp_path)
+        assert main(["report", str(paths[0]), "--top", "-1"]) == 1
+        assert "--top must not be negative" in capsys.readouterr().err
+
+    def test_reports_an_invalid_results_file(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        path = tmp_path / "x.json"
+        path.write_text('{"utterances": 3}', encoding="utf-8")
+        assert main(["report", str(path)]) == 1
+        assert "not a results file" in capsys.readouterr().err
+
+    def test_needs_a_results_file(self) -> None:
+        with pytest.raises(SystemExit) as exit_info:
+            main(["report"])
+        assert exit_info.value.code == 2
