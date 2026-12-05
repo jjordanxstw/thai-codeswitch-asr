@@ -88,8 +88,10 @@ command ([dataset-format.md](dataset-format.md),
 - Models run behind a small backend interface, so new model families do not
   change the metrics or reports
   ([ADR 0007](adr/0007-pluggable-speech-recognition-backends.md)).
-- Experiment tracking can be added with Weights & Biases or MLflow; the JSON
-  results stay the source of truth.
+- Training runs are tracked in plain JSON files (`run.json`,
+  `metrics.jsonl`) that need no account or server
+  ([ADR 0010](adr/0010-experiment-tracking-with-json-run-logs.md)); a
+  tracker such as MLflow can be fed from them later.
 - *(planned)* LoRA keeps fine-tuning within a single 16-24 GB GPU (for
   example a cloud notebook or a rented GPU).
 
