@@ -81,12 +81,19 @@ class Options:
             raise self._error(key, f"must be one of {', '.join(choices)}")
         return value
 
-    def integer(self, key: str, *, default: int | None = None, minimum: int | None = None) -> int:
-        """Return an integer of at least ``minimum``; required unless ``default`` is given."""
+    def integer(
+        self,
+        key: str,
+        *,
+        default: int | None = None,
+        minimum: int | None = None,
+        maximum: int | None = None,
+    ) -> int:
+        """Return an integer between ``minimum`` and ``maximum``; required unless defaulted."""
         value = self._get(key)
         if value is None and default is not None:
             return default
-        return self._check_integer(key, value, minimum)
+        return self._check_integer(key, value, minimum, maximum)
 
     def table(self, key: str) -> dict[str, Any]:
         """Return a required sub-table, such as ``[backend]``."""
@@ -98,13 +105,15 @@ class Options:
     def optional_integer(self, key: str, *, minimum: int | None = None) -> int | None:
         """Return an integer of at least ``minimum``, or ``None`` if the key is absent."""
         value = self._get(key)
-        return None if value is None else self._check_integer(key, value, minimum)
+        return None if value is None else self._check_integer(key, value, minimum, None)
 
-    def _check_integer(self, key: str, value: Any, minimum: int | None) -> int:
+    def _check_integer(self, key: str, value: Any, minimum: int | None, maximum: int | None) -> int:
         if not isinstance(value, int) or isinstance(value, bool):
             raise self._invalid(key, "must be an integer", value)
         if minimum is not None and value < minimum:
             raise self._error(key, f"must be at least {minimum}")
+        if maximum is not None and value > maximum:
+            raise self._error(key, f"must be at most {maximum}")
         return value
 
     def _invalid(self, key: str, problem: str, value: Any) -> ConfigError:
