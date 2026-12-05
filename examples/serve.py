@@ -64,6 +64,13 @@ def make_handler(backend: AsrBackend, read: AudioReader) -> type[BaseHTTPRequest
             self.end_headers()
             self.wfile.write(data)
 
+        def _discard(self, length: int) -> None:
+            while length > 0:
+                chunk = self.rfile.read(min(length, 1 << 16))
+                if not chunk:
+                    break
+                length -= len(chunk)
+
         def do_GET(self) -> None:
             if self.path != "/health":
                 self._send(HTTPStatus.NOT_FOUND, {"error": "use GET /health or POST /transcribe"})
@@ -71,17 +78,21 @@ def make_handler(backend: AsrBackend, read: AudioReader) -> type[BaseHTTPRequest
             self._send(HTTPStatus.OK, {"status": "ok", "model": backend.describe()})
 
         def do_POST(self) -> None:
+            # Read the body before any reply: closing a connection with unread
+            # data resets it, and the client would miss the reply.
+            length = int(self.headers.get("Content-Length") or 0)
+            if length > MAX_BYTES:
+                self._discard(min(length, 4 * MAX_BYTES))
+                self.close_connection = True
+                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "the file is too large"})
+                return
+            body = self.rfile.read(length) if length > 0 else b""
             if self.path != "/transcribe":
                 self._send(HTTPStatus.NOT_FOUND, {"error": "use POST /transcribe"})
                 return
-            length = int(self.headers.get("Content-Length") or 0)
-            if length <= 0:
+            if not body:
                 self._send(HTTPStatus.BAD_REQUEST, {"error": "send an audio file as the body"})
                 return
-            if length > MAX_BYTES:
-                self._send(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, {"error": "the file is too large"})
-                return
-            body = self.rfile.read(length)
             content_type = (self.headers.get("Content-Type") or "").split(";")[0].strip()
             with tempfile.TemporaryDirectory() as folder:
                 path = Path(folder) / f"audio{SUFFIXES.get(content_type, '')}"
