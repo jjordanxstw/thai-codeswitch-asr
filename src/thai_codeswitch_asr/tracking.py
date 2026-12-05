@@ -121,7 +121,7 @@ class RunLog:
         self._run.update(values)
         self._save()
 
-    def finish(self, status: str = "completed", **summary: Any) -> None:
+    def finish(self, status: str = "completed", /, **summary: Any) -> None:
         """Mark the run as finished and store a summary, such as final metrics."""
         if status not in ("completed", "failed"):
             raise ValueError("status must be 'completed' or 'failed'")

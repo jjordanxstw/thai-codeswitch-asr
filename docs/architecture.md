@@ -29,7 +29,8 @@ proposed ADRs in [adr/](adr/).
 | Evaluate | `config`, `evaluate`, `cli` | Run config and dataset release | Hypotheses (JSONL), results (JSON) and a Markdown report |
 | Report | `jsonl`, `report`, `cli` | References and hypotheses (JSONL) | Results (JSON) and a Markdown report |
 | Compare | `results`, `analysis`, `comparison` | Results files of several runs | Results table and error analysis (Markdown) |
-| Fine-tune | `train` *(planned)* | Config file | LoRA adapter and training logs |
+| Mix data | `mixing` | Train-split utterances, synthetic share, density weights | Seeded stream of training examples |
+| Fine-tune | `training`, `finetune`, `tracking` | Training config and releases | LoRA adapter, run logs and a run config that scores the adapter |
 
 ## Text normalization
 
@@ -92,8 +93,10 @@ command ([dataset-format.md](dataset-format.md),
   `metrics.jsonl`) that need no account or server
   ([ADR 0010](adr/0010-experiment-tracking-with-json-run-logs.md)); a
   tracker such as MLflow can be fed from them later.
-- *(planned)* LoRA keeps fine-tuning within a single 16-24 GB GPU (for
-  example a cloud notebook or a rented GPU).
+- LoRA keeps fine-tuning within a single 16-24 GB GPU (for example a cloud
+  notebook or a rented GPU); ablations differ only in their data mix
+  ([ADR 0011](adr/0011-lora-fine-tuning-of-whisper.md),
+  [training.md](training.md)).
 
 ## Storage
 

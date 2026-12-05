@@ -10,7 +10,7 @@ from typing import Any
 
 import pytest
 
-from thai_codeswitch_asr import __version__
+from thai_codeswitch_asr import __version__, finetune
 from thai_codeswitch_asr.backends import BACKENDS
 from thai_codeswitch_asr.cli import main
 from thai_codeswitch_asr.tts import TTS_BACKENDS
@@ -615,3 +615,139 @@ class TestSynthesize:
         arguments = ["synthesize", str(synthesis.config), str(synthesis.prompts)]
         assert main([*arguments, "--output-dir", str(output)]) == 1
         assert "is not empty" in capsys.readouterr().err
+
+
+class FakeTrainingEngine:
+    """Stands in for WhisperLoraEngine; returns falling losses."""
+
+    def __init__(self, config: Any) -> None:
+        self.steps = 0
+
+    def describe(self) -> dict[str, Any]:
+        return {"type": "fake-lora"}
+
+    def train_step(self, batches: Any) -> Any:
+        from thai_codeswitch_asr.training import StepResult
+
+        self.steps += 1
+        return StepResult(loss=1.0 / self.steps, learning_rate=1e-4, grad_norm=0.1)
+
+    def validation_loss(self, batches: Any) -> float:
+        return 0.5
+
+    def save(self, directory: Path) -> None:
+        directory.mkdir(parents=True, exist_ok=True)
+
+
+@pytest.fixture
+def training(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
+    root = tmp_path / "release"
+    records = [
+        manifest_record(1, "train", "spk_aaaa"),
+        manifest_record(2, "train", "spk_aaaa"),
+        manifest_record(3, "validation", "spk_bbbb"),
+    ]
+    for item in records:
+        audio = root / str(item["audio"])
+        audio.parent.mkdir(parents=True, exist_ok=True)
+        audio.write_bytes(b"audio")
+    root.joinpath("manifest.jsonl").write_text(
+        "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in records), encoding="utf-8"
+    )
+    config = tmp_path / "lora-fake.toml"
+    config.write_text(
+        'name = "lora-fake"\n[model]\nbase = "openai/whisper-tiny"\nrevision = "v1"\n'
+        '[data]\ndatasets = ["release"]\n[training]\nmax_steps = 3\nbatch_size = 1\n',
+        encoding="utf-8",
+    )
+
+    def read(path: Path, **kwargs: Any) -> tuple[FakeFrames, int]:
+        return FakeFrames([[0.0]] * 160), 16_000
+
+    soundfile = types.ModuleType("soundfile")
+    soundfile.read = read  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "soundfile", soundfile)
+    monkeypatch.setitem(sys.modules, "soxr", types.ModuleType("soxr"))
+    monkeypatch.setattr(finetune, "WhisperLoraEngine", FakeTrainingEngine)
+    monkeypatch.chdir(tmp_path)
+    return types.SimpleNamespace(config=config, tmp_path=tmp_path)
+
+
+class TestTrain:
+    def test_trains_and_writes_the_evaluate_hook(
+        self, training: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assert main(["train", str(training.config)]) == 0
+        captured = capsys.readouterr()
+        assert captured.out.splitlines() == [
+            "lora-fake: 3 steps, final training loss 0.3333",
+            "best validation loss 0.5000 at step 3",
+            "adapter: outputs/train/lora-fake/adapter",
+            "score it: thai-codeswitch-asr evaluate outputs/train/lora-fake/evaluate.toml "
+            "--dataset DIR",
+        ]
+        assert captured.err.splitlines()[0] == "lora-fake: 2 training and 1 validation utterances"
+        assert captured.err.splitlines()[-1] == "step 3/3: training loss 0.3333"
+        run = training.tmp_path / "outputs" / "train" / "lora-fake"
+        assert json.loads((run / "run.json").read_text(encoding="utf-8"))["status"] == "completed"
+        assert (run / "evaluate.toml").is_file()
+
+    def test_output_dir_and_no_validation(
+        self, training: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        manifest = training.tmp_path / "release" / "manifest.jsonl"
+        lines = manifest.read_text(encoding="utf-8").splitlines()[:2]
+        manifest.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        output = training.tmp_path / "custom"
+        assert main(["train", str(training.config), "--output-dir", str(output)]) == 0
+        out = capsys.readouterr().out
+        assert "best validation loss" not in out
+        assert f"adapter: {output.as_posix()}/adapter" in out
+
+    def test_refuses_a_folder_that_is_not_empty(
+        self, training: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        output = training.tmp_path / "taken"
+        output.mkdir()
+        (output / "run.json").write_text("{}", encoding="utf-8")
+        assert main(["train", str(training.config), "--output-dir", str(output)]) == 1
+        assert "is not empty; choose a new folder" in capsys.readouterr().err
+
+    def test_reports_a_mix_the_data_cannot_provide(
+        self, training: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        text = training.config.read_text(encoding="utf-8")
+        text = text.replace(
+            'datasets = ["release"]', 'datasets = ["release"]\nsynthetic_share = 0.5'
+        )
+        training.config.write_text(text, encoding="utf-8")
+        assert main(["train", str(training.config)]) == 1
+        assert "needs synthetic speech" in capsys.readouterr().err
+
+    def test_reports_an_invalid_config(
+        self, training: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        training.config.write_text('name = "x"\n', encoding="utf-8")
+        assert main(["train", str(training.config)]) == 1
+        assert "'model' is required" in capsys.readouterr().err
+
+    def test_reports_training_without_train_split(
+        self, training: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        manifest = training.tmp_path / "release" / "manifest.jsonl"
+        lines = manifest.read_text(encoding="utf-8").splitlines()[2:]
+        manifest.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        assert main(["train", str(training.config)]) == 1
+        assert "no train-split utterances" in capsys.readouterr().err
+
+    def test_progress_is_printed_about_a_hundred_times(
+        self, training: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        text = training.config.read_text(encoding="utf-8").replace(
+            "max_steps = 3", "max_steps = 200"
+        )
+        training.config.write_text(text, encoding="utf-8")
+        assert main(["train", str(training.config)]) == 0
+        steps = [line for line in capsys.readouterr().err.splitlines() if line.startswith("step ")]
+        assert len(steps) == 100
+        assert steps[0].startswith("step 2/200")

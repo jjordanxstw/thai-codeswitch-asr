@@ -180,6 +180,10 @@ class TestDescribeRun:
         assert lines["Model"] == "m at v1.0 (commit ffffffffffff)"
         assert lines["Dataset"] == "user/thai-cs at v0.1.0 (commit aaaaaaaaaaaa), split all"
 
+    def test_lora_adapter(self) -> None:
+        metadata = {"backend": {"model": "m", "adapter": {"path": "out/a", "sha256": "c" * 64}}}
+        assert describe_run(metadata)["Model"] == "m with LoRA adapter out/a (sha256 cccccccccccc)"
+
     def test_hub_dataset_without_commit(self) -> None:
         metadata = {
             "dataset": {"source": "hub", "repo_id": "u/d", "revision": "v1", "split": "test"}

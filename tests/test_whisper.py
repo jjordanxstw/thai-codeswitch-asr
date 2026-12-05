@@ -5,9 +5,12 @@ The real libraries are exercised by the opt-in smoke test
 """
 
 import contextlib
+import hashlib
+import json
 import sys
 import types
 from collections.abc import Iterator
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -225,6 +228,7 @@ class TestLoading:
             "model": "openai/whisper-tiny",
             "revision": COMMIT,
             "resolved_revision": COMMIT,
+            "adapter": None,
             "decoding": {
                 "language": "th",
                 "task": "transcribe",
@@ -283,6 +287,82 @@ class TestLoading:
     def test_validates_options_before_loading(self, fake: types.SimpleNamespace) -> None:
         with pytest.raises(ConfigError):
             WhisperBackend.from_options(table(revision="main"))
+        assert fake.loads == []
+
+
+class FakePeftModel:
+    def __init__(self, state: types.SimpleNamespace, model: FakeModel, folder: str) -> None:
+        state.adapters.append((model, folder))
+        self.model = model
+
+    def merge_and_unload(self) -> FakeModel:
+        self.model.state.merged = True
+        return self.model
+
+
+@pytest.fixture
+def adapter(fake: types.SimpleNamespace, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
+    folder = tmp_path / "adapter"
+    folder.mkdir()
+    settings = {
+        "base_model_name_or_path": "openai/whisper-tiny",
+        "r": 8,
+        "lora_alpha": 16,
+        "target_modules": ["v_proj", "q_proj"],
+    }
+    (folder / "adapter_config.json").write_text(json.dumps(settings), encoding="utf-8")
+    (folder / "adapter_model.safetensors").write_bytes(b"weights")
+    fake.adapters, fake.merged = [], False
+    peft = types.ModuleType("peft")
+    peft.PeftModel = types.SimpleNamespace(  # type: ignore[attr-defined]
+        from_pretrained=lambda model, path: FakePeftModel(fake, model, path)
+    )
+    monkeypatch.setitem(sys.modules, "peft", peft)
+    return folder
+
+
+class TestAdapter:
+    def test_option_is_optional(self) -> None:
+        assert WhisperOptions.from_mapping(table()).adapter is None
+        assert WhisperOptions.from_mapping(table(adapter="out/a")).adapter == "out/a"
+
+    def test_merges_the_adapter_into_the_model(
+        self, fake: types.SimpleNamespace, adapter: Path
+    ) -> None:
+        backend = WhisperBackend.from_options(table(adapter=str(adapter)))
+        assert [folder for _, folder in fake.adapters] == [str(adapter)]
+        assert fake.merged
+        assert fake.evaluating
+        assert backend.describe()["adapter"] == {
+            "path": adapter.as_posix(),
+            "sha256": hashlib.sha256(b"weights").hexdigest(),
+            "r": 8,
+            "lora_alpha": 16,
+            "target_modules": ["q_proj", "v_proj"],
+        }
+        assert backend.transcribe([clip(10)]) == ["10 samples"]
+
+    def test_folder_without_settings(self, fake: types.SimpleNamespace, tmp_path: Path) -> None:
+        with pytest.raises(ConfigError, match=r"has no adapter_config\.json"):
+            WhisperBackend.from_options(table(adapter=str(tmp_path)))
+        assert fake.loads == []
+
+    def test_folder_without_weights(self, fake: types.SimpleNamespace, adapter: Path) -> None:
+        (adapter / "adapter_model.safetensors").unlink()
+        with pytest.raises(ConfigError, match="has no adapter_model file"):
+            WhisperBackend.from_options(table(adapter=str(adapter)))
+
+    def test_adapter_for_another_model(self, fake: types.SimpleNamespace, adapter: Path) -> None:
+        options = table(adapter=str(adapter), model="openai/whisper-small")
+        with pytest.raises(ConfigError, match="trained on 'openai/whisper-tiny', not on"):
+            WhisperBackend.from_options(options)
+
+    def test_explains_how_to_install_peft(
+        self, fake: types.SimpleNamespace, adapter: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setitem(sys.modules, "peft", None)
+        with pytest.raises(ImportError, match="needs the 'train' extra"):
+            WhisperBackend.from_options(table(adapter=str(adapter)))
         assert fake.loads == []
 
 

@@ -29,13 +29,31 @@ from pathlib import Path
 from types import MappingProxyType
 from typing import Any
 
-__all__ = ["ConfigError", "Options", "RunConfig", "load_run_config", "parse_run_config"]
+__all__ = [
+    "ConfigError",
+    "Options",
+    "RunConfig",
+    "check_name",
+    "load_run_config",
+    "parse_run_config",
+]
 
 _RUN_NAME = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 
 
 class ConfigError(ValueError):
     """A config file or a backend's options are invalid."""
+
+
+def check_name(name: str) -> str:
+    """Return ``name`` if it is a valid run name, used as a folder name.
+
+    >>> check_name("lora-whisper-small")
+    'lora-whisper-small'
+    """
+    if not _RUN_NAME.fullmatch(name):
+        raise ConfigError("config: 'name' must be 1-64 lower-case letters, digits, '.', '_' or '-'")
+    return name
 
 
 class Options:
@@ -65,6 +83,10 @@ class Options:
         self._known.add(key)
         return self._table.get(key)
 
+    def raw(self, key: str) -> Any:
+        """Return a value as it is, for an option with its own format."""
+        return self._get(key)
+
     def string(self, key: str, *, default: str | None = None) -> str:
         """Return a non-empty string; required unless ``default`` is given."""
         value = self._get(key)
@@ -73,6 +95,12 @@ class Options:
         if not isinstance(value, str) or not value.strip():
             raise self._invalid(key, "must be a non-empty string", value)
         return value
+
+    def optional_string(self, key: str) -> str | None:
+        """Return a non-empty string, or ``None`` if the key is absent."""
+        if self._get(key) is None:
+            return None
+        return self.string(key)
 
     def choice(self, key: str, choices: Sequence[str], *, default: str) -> str:
         """Return a string that is one of ``choices``."""
@@ -95,9 +123,47 @@ class Options:
             return default
         return self._check_integer(key, value, minimum, maximum)
 
-    def table(self, key: str) -> dict[str, Any]:
-        """Return a required sub-table, such as ``[backend]``."""
+    def number(
+        self,
+        key: str,
+        *,
+        default: float | None = None,
+        minimum: float | None = None,
+        maximum: float | None = None,
+        greater_than: float | None = None,
+    ) -> float:
+        """Return a number (integer or float) within the given bounds."""
         value = self._get(key)
+        if value is None and default is not None:
+            return default
+        if not isinstance(value, int | float) or isinstance(value, bool):
+            raise self._invalid(key, "must be a number", value)
+        if minimum is not None and value < minimum:
+            raise self._error(key, f"must be at least {minimum:g}")
+        if maximum is not None and value > maximum:
+            raise self._error(key, f"must be at most {maximum:g}")
+        if greater_than is not None and value <= greater_than:
+            raise self._error(key, f"must be greater than {greater_than:g}")
+        return float(value)
+
+    def strings(self, key: str, *, default: Sequence[str]) -> list[str]:
+        """Return a non-empty list of non-empty strings."""
+        value = self._get(key)
+        if value is None:
+            return list(default)
+        if (
+            not isinstance(value, list)
+            or not value
+            or not all(isinstance(item, str) and item.strip() for item in value)
+        ):
+            raise self._error(key, "must be a list of non-empty strings")
+        return value
+
+    def table(self, key: str, *, required: bool = True) -> dict[str, Any]:
+        """Return a sub-table, such as ``[backend]``; an absent optional one is empty."""
+        value = self._get(key)
+        if value is None and not required:
+            return {}
         if not isinstance(value, dict):
             raise self._invalid(key, "must be a table", value)
         return value
@@ -172,9 +238,7 @@ def parse_run_config(table: Mapping[str, Any]) -> RunConfig:
     ('tiny', 8, 0, 'whisper')
     """
     options = Options(table, "config")
-    name = options.string("name")
-    if not _RUN_NAME.fullmatch(name):
-        raise ConfigError("config: 'name' must be 1-64 lower-case letters, digits, '.', '_' or '-'")
+    name = check_name(options.string("name"))
     batch_size = options.integer("batch_size", default=8, minimum=1)
     seed = options.integer("seed", default=0, minimum=0)
     backend = options.table("backend")

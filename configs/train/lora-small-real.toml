@@ -1,0 +1,35 @@
+# Ablation: Real speech only, even density weights: the reference run.
+# Every config in this folder shares the model, adapter and optimization
+# settings; only [data] changes. See docs/training.md (ADR 0011).
+name = "lora-small-real"
+seed = 0
+
+[model]
+base = "openai/whisper-small"
+revision = "973afd24965f72e36ca33b3055d56a652f456b4d"
+language = "th"
+device = "auto"
+dtype = "float32"
+
+[lora]
+r = 16
+alpha = 32
+dropout = 0.05
+target_modules = ["q_proj", "v_proj"]
+
+[data]
+datasets = ["data/release"]
+synthetic_share = 0.0
+density_weights = { "0%" = 1.0, "1-20%" = 1.0, "21-50%" = 1.0, ">50%" = 1.0 }
+
+[training]
+max_steps = 2000
+batch_size = 8
+gradient_accumulation = 2
+learning_rate = 1e-4
+weight_decay = 0.0
+warmup_steps = 100
+max_grad_norm = 1.0
+eval_every = 200
+save_every = 500
+max_validation_utterances = 500

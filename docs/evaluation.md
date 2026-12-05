@@ -60,6 +60,7 @@ The `whisper` backend accepts:
 | `max_new_tokens` | model limit | Most tokens to generate for one clip |
 | `device` | `"cpu"` | `cpu`, `cuda`, `cuda:N`, `mps`, or `auto` (the first available) |
 | `dtype` | `"float32"` | `float32`, `float16` or `bfloat16` |
+| `adapter` | none | Folder of a LoRA adapter trained on `model` (needs the `train` extra); see [training.md](training.md) |
 
 ### Baselines
 
