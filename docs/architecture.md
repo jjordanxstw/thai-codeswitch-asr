@@ -28,6 +28,7 @@ proposed ADRs in [adr/](adr/).
 | Transcribe | `backends` | Clips and a model config | Transcripts, and a description of the model and decoding |
 | Evaluate | `config`, `evaluate`, `cli` | Run config and dataset release | Hypotheses (JSONL), results (JSON) and a Markdown report |
 | Report | `jsonl`, `report`, `cli` | References and hypotheses (JSONL) | Results (JSON) and a Markdown report |
+| Transcribe files | `cli`, `examples/serve.py` | Run config and audio files | Transcripts, on the command line or over HTTP |
 | Compare | `results`, `analysis`, `comparison` | Results files of several runs | Results table and error analysis (Markdown) |
 | Mix data | `mixing` | Train-split utterances, synthetic share, density weights | Seeded stream of training examples |
 | Fine-tune | `training`, `finetune`, `tracking` | Training config and releases | LoRA adapter, run logs and a run config that scores the adapter |

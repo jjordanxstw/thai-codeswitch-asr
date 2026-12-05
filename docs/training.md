@@ -132,6 +132,33 @@ before decoding, and the results record its path, the SHA-256 of its
 weights and its LoRA settings, so `report` can compare adapters with the
 baselines.
 
+## Using an adapter
+
+`transcribe` runs the model of any run config on audio files, so the
+`evaluate.toml` of a run transcribes with the base model plus the adapter:
+
+```bash
+uv run thai-codeswitch-asr transcribe outputs/train/lora-small-real/evaluate.toml speech.wav
+uv run thai-codeswitch-asr transcribe outputs/train/lora-small-real/evaluate.toml *.flac --json
+```
+
+It prints the path, a tab and the transcript for each file, or JSON lines
+with `--json`.
+
+[examples/serve.py](../examples/serve.py) is a small HTTP service built on
+the same pieces, as an integration example. It handles one request at a
+time and listens on localhost:
+
+```bash
+uv run python examples/serve.py outputs/train/lora-small-real/evaluate.toml --port 8000
+curl --data-binary @speech.wav -H "Content-Type: audio/wav" http://127.0.0.1:8000/transcribe
+curl http://127.0.0.1:8000/health
+```
+
+`POST /transcribe` takes an audio file as the body (up to 25 MB) and
+returns `{"text": ..., "seconds": ...}`; `GET /health` returns the model's
+description, including the adapter's weight hash.
+
 ## Smoke test
 
 `tests/test_train_smoke.py` trains `openai/whisper-tiny` for four steps on
