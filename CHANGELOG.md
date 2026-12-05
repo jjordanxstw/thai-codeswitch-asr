@@ -71,6 +71,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `docs/training.md`).
 - `adapter` option of the Whisper backend: scores a LoRA adapter, recorded
   with its weight hash.
+- `thai-codeswitch-asr transcribe` command: transcribes audio files with the
+  model of a run config, such as a base model plus a trained adapter.
+- `examples/serve.py`: a small HTTP service, using only the standard
+  library, that serves a model and adapter (`POST /transcribe`,
+  `GET /health`).
 - Ablation configs for synthetic share and density weights
   (`configs/train/`).
 - `conventions` module: `validate-dataset` and `check-prompts` flag tags,

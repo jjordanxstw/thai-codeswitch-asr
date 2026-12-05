@@ -109,6 +109,14 @@ uv run thai-codeswitch-asr train configs/train/lora-small-real.toml
 uv run thai-codeswitch-asr evaluate outputs/train/lora-small-real/evaluate.toml --dataset data/release
 ```
 
+To transcribe files with any run config, such as a trained adapter, use
+`transcribe`; [examples/serve.py](examples/serve.py) wraps the same steps in
+a small HTTP service:
+
+```bash
+uv run thai-codeswitch-asr transcribe outputs/train/lora-small-real/evaluate.toml speech.wav
+```
+
 See [docs/training.md](docs/training.md).
 
 The same is available from Python:
@@ -169,12 +177,16 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
         and compare them with the baselines (needs Phase 2)
 - [ ] **Phase 5 - Release:** model and model card on the Hub, a write-up of
       the results, an integration example
+  - [x] Integration example: the `transcribe` command and a small HTTP
+        service for a base model plus a LoRA adapter
+        ([examples/serve.py](examples/serve.py))
 
 ## Repository layout
 
 ```text
 src/thai_codeswitch_asr/   Library code: normalization, metrics, data, evaluation, reports and the CLI
-configs/                   Run configs for evaluations (one TOML file per run)
+configs/                   Run configs: baselines, synthesis and fine-tuning ablations
+examples/                  Integration example: an HTTP service for a model and adapter
 tests/                     Unit tests
 docs/                      Architecture, metrics specification, data policy, decision records
 ```

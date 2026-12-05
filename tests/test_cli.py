@@ -751,3 +751,59 @@ class TestTrain:
         steps = [line for line in capsys.readouterr().err.splitlines() if line.startswith("step ")]
         assert len(steps) == 100
         assert steps[0].startswith("step 2/200")
+
+
+class TestTranscribe:
+    @pytest.fixture
+    def setup(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
+        config = tmp_path / "run.toml"
+        config.write_text('name = "fake-run"\nbatch_size = 2\n[backend]\ntype = "fake"\n', "utf-8")
+        files = []
+        for index in range(3):
+            path = tmp_path / f"clip-{index}.flac"
+            path.write_text(str(index), encoding="utf-8")
+            files.append(path)
+        batches: list[int] = []
+
+        class Backend:
+            def describe(self) -> dict[str, Any]:
+                return {"type": "fake"}
+
+            def transcribe(self, clips: Sequence[Any]) -> list[str]:
+                batches.append(len(clips))
+                return [HYPOTHESES_BY_INDEX[int(clip.samples[0])] for clip in clips]
+
+        def read(path: Path, **kwargs: Any) -> tuple[FakeFrames, int]:
+            return FakeFrames([[float(path.read_text(encoding="utf-8"))]] * 8), 16_000
+
+        soundfile = types.ModuleType("soundfile")
+        soundfile.read = read  # type: ignore[attr-defined]
+        monkeypatch.setitem(sys.modules, "soundfile", soundfile)
+        monkeypatch.setitem(sys.modules, "soxr", types.ModuleType("soxr"))
+        monkeypatch.setitem(BACKENDS, "fake", lambda options, seed: Backend())
+        return types.SimpleNamespace(config=config, files=files, batches=batches)
+
+    def test_prints_one_line_per_file(
+        self, setup: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assert main(["transcribe", str(setup.config), *map(str, setup.files)]) == 0
+        lines = capsys.readouterr().out.splitlines()
+        assert lines == [
+            f"{path.as_posix()}\t{text}"
+            for path, text in zip(setup.files, HYPOTHESES_BY_INDEX, strict=True)
+        ]
+        assert setup.batches == [2, 1]
+
+    def test_json_lines(
+        self, setup: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assert main(["transcribe", str(setup.config), str(setup.files[2]), "--json"]) == 0
+        record = json.loads(capsys.readouterr().out)
+        assert record == {"audio": setup.files[2].as_posix(), "text": "ไปกินข้าว"}
+
+    def test_reports_a_missing_file(
+        self, setup: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        missing = setup.config.parent / "absent.wav"
+        assert main(["transcribe", str(setup.config), str(missing)]) == 1
+        assert "no such audio file" in capsys.readouterr().err
