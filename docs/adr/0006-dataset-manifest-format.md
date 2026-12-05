@@ -1,6 +1,7 @@
 # 6. Dataset manifest format
 
-- Status: Accepted
+- Status: Accepted; the synthetic speech rule is tightened by
+  [ADR 0009](0009-synthetic-training-speech-with-espeak-ng.md)
 - Date: 2026-12-04
 
 ## Context

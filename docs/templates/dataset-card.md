@@ -74,8 +74,8 @@ defined in the project's
 - **Transcription:** following the project's
   [transcription guidelines](https://github.com/jjordanxstw/thai-codeswitch-asr/blob/main/docs/transcription-guidelines.md).
   `[WHO TRANSCRIBED, REVIEW PROCESS]`.
-- **Synthetic speech:** `[TTS MODEL AND LICENSE, or "none"]`. Never in the
-  test split.
+- **Synthetic speech:** `[TTS ENGINE, VERSION AND LICENSE, or "none"]`,
+  from `synthesis.json`. Train split only.
 
 ## Consent and personal information
 

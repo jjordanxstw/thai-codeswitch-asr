@@ -22,6 +22,7 @@ proposed ADRs in [adr/](adr/).
 | Score | `tokens`, `align`, `metrics`, `scoring` | Normalized reference and hypothesis | MER, CER, English-term recall and precision, English density |
 | Check prompts | `prompts`, `conventions` | Prompt sentences (JSONL) | Personal-information findings, convention problems, density coverage |
 | Validate data | `manifest`, `conventions` | Manifest and speakers (JSONL) | Problems by file and line, per-split summary |
+| Synthesize speech | `tts`, `synthesis` | Prompts and a synthesis config | Synthetic training release |
 | Load data | `loader` | Local release or Hugging Face dataset revision | Validated utterances, or a dataset with 16 kHz audio |
 | Decode audio | `audio` | Audio files | 16 kHz mono clips |
 | Transcribe | `backends` | Clips and a model config | Transcripts, and a description of the model and decoding |
@@ -72,8 +73,9 @@ command ([dataset-format.md](dataset-format.md),
 
 - Speaker-disjoint train, validation and test splits, so the test set measures
   generalisation to new voices.
-- The test split contains only real, consented speech: synthetic speech in
-  it is an error.
+- The validation and test splits contain only real, consented speech:
+  synthetic speech in them is an error
+  ([ADR 0009](adr/0009-synthetic-training-speech-with-espeak-ng.md)).
 - Each split reports its English-density distribution.
 
 ## Experiments
