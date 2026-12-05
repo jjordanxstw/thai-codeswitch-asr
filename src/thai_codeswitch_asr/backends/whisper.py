@@ -18,7 +18,11 @@ Option                    Default      Meaning
 ``max_new_tokens``        model limit  Most tokens to generate per clip
 ``device``                ``"cpu"``    ``cpu``, ``cuda``, ``cuda:N``, ``mps`` or ``auto``
 ``dtype``                 ``float32``  ``float32``, ``float16`` or ``bfloat16``
+``adapter``               none         Folder of a LoRA adapter trained on ``model``
 ========================  ===========  ==========================================
+
+An adapter is merged into the model after loading, so decoding is as fast
+as without it. Loading one needs the ``train`` extra (PEFT).
 
 Decoding never samples, so results do not depend on the seed. Clips up to
 30 seconds are decoded in batches. Longer clips are decoded one at a time
@@ -29,9 +33,12 @@ decoded, and a transcript must not depend on its neighbours.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from thai_codeswitch_asr.backends import AudioClip
@@ -62,6 +69,8 @@ class WhisperOptions:
     """``None`` keeps the limit in the model's generation config."""
     device: str = "cpu"
     dtype: str = "float32"
+    adapter: str | None = None
+    """Folder of a LoRA adapter to merge into the model, relative to the working folder."""
 
     @classmethod
     def from_mapping(cls, table: Mapping[str, Any]) -> WhisperOptions:
@@ -85,6 +94,7 @@ class WhisperOptions:
         if not _DEVICE.fullmatch(device):
             raise ConfigError("[backend]: 'device' must be cpu, cuda, cuda:N, mps or auto")
         dtype = options.choice("dtype", DTYPES, default="float32")
+        adapter = options.optional_string("adapter")
         options.finish()
         return cls(
             model=model,
@@ -94,7 +104,43 @@ class WhisperOptions:
             max_new_tokens=max_new_tokens,
             device=device,
             dtype=dtype,
+            adapter=adapter,
         )
+
+
+def _adapter_info(folder: Path, model: str) -> dict[str, Any]:
+    """Check that ``folder`` holds a LoRA adapter for ``model``; describe it."""
+    settings_file = folder / "adapter_config.json"
+    if not settings_file.is_file():
+        raise ConfigError(f"[backend]: 'adapter' {folder.as_posix()} has no adapter_config.json")
+    settings = json.loads(settings_file.read_text(encoding="utf-8"))
+    base = settings.get("base_model_name_or_path")
+    if base != model:
+        raise ConfigError(f"[backend]: the adapter was trained on {base!r}, not on {model!r}")
+    weights = sorted(folder.glob("adapter_model.*"))
+    if not weights:
+        raise ConfigError(f"[backend]: 'adapter' {folder.as_posix()} has no adapter_model file")
+    digest = hashlib.sha256()
+    for path in weights:
+        digest.update(path.read_bytes())
+    return {
+        "path": folder.as_posix(),
+        "sha256": digest.hexdigest(),
+        "r": settings.get("r"),
+        "lora_alpha": settings.get("lora_alpha"),
+        "target_modules": sorted(settings.get("target_modules") or []),
+    }
+
+
+def _import_peft() -> Any:
+    try:
+        import peft
+    except ImportError as error:
+        raise ImportError(
+            "loading a LoRA adapter needs the 'train' extra: "
+            "uv sync --extra train, or pip install 'thai-codeswitch-asr[train]'"
+        ) from error
+    return peft
 
 
 def _import_libraries() -> tuple[Any, Any]:
@@ -141,6 +187,9 @@ class WhisperBackend:
 
     def __init__(self, options: WhisperOptions, *, seed: int = 0) -> None:
         torch, transformers = _import_libraries()
+        adapter = None if options.adapter is None else Path(options.adapter)
+        self._adapter = None if adapter is None else _adapter_info(adapter, options.model)
+        peft = None if adapter is None else _import_peft()
         self.options = options
         self.seed = seed
         self._torch = torch
@@ -153,6 +202,8 @@ class WhisperBackend:
         model = transformers.AutoModelForSpeechSeq2Seq.from_pretrained(
             options.model, revision=options.revision, dtype=self._dtype
         )
+        if peft is not None:
+            model = peft.PeftModel.from_pretrained(model, str(adapter)).merge_and_unload()
         self._model = model.to(self._device).eval()
         self._resolved_revision = _resolve_revision(options.model, options.revision)
         self._packages = {"torch": torch.__version__, "transformers": transformers.__version__}
@@ -171,6 +222,7 @@ class WhisperBackend:
             "model": options.model,
             "revision": options.revision,
             "resolved_revision": self._resolved_revision,
+            "adapter": self._adapter,
             "decoding": {
                 "language": options.language,
                 "task": "transcribe",

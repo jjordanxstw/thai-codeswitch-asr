@@ -74,6 +74,12 @@ class Options:
             raise self._invalid(key, "must be a non-empty string", value)
         return value
 
+    def optional_string(self, key: str) -> str | None:
+        """Return a non-empty string, or ``None`` if the key is absent."""
+        if self._get(key) is None:
+            return None
+        return self.string(key)
+
     def choice(self, key: str, choices: Sequence[str], *, default: str) -> str:
         """Return a string that is one of ``choices``."""
         value = self.string(key, default=default)

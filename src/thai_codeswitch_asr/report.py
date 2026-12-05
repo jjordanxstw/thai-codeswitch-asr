@@ -106,6 +106,11 @@ def _model_line(backend: Mapping[str, Any]) -> str:
         line += f" at {_short(revision)}"
         if resolved and resolved != revision:
             line += f" (commit {_short(resolved)})"
+    adapter = backend.get("adapter")
+    if isinstance(adapter, Mapping):
+        line += (
+            f" with LoRA adapter {adapter.get('path')} (sha256 {str(adapter.get('sha256'))[:12]})"
+        )
     return line
 
 

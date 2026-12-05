@@ -225,6 +225,7 @@ class TestLoading:
             "model": "openai/whisper-tiny",
             "revision": COMMIT,
             "resolved_revision": COMMIT,
+            "adapter": None,
             "decoding": {
                 "language": "th",
                 "task": "transcribe",
