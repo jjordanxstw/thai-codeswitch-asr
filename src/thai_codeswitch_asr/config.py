@@ -102,6 +102,17 @@ class Options:
             raise self._invalid(key, "must be a table", value)
         return value
 
+    def tables(self, key: str) -> list[dict[str, Any]]:
+        """Return a required, non-empty array of tables, such as ``[[speakers]]``."""
+        value = self._get(key)
+        if (
+            not isinstance(value, list)
+            or not value
+            or not all(isinstance(item, dict) for item in value)
+        ):
+            raise self._error(key, f"must be one or more [[{key}]] tables")
+        return value
+
     def optional_integer(self, key: str, *, minimum: int | None = None) -> int | None:
         """Return an integer of at least ``minimum``, or ``None`` if the key is absent."""
         value = self._get(key)
