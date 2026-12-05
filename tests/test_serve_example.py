@@ -137,6 +137,16 @@ class TestService:
         assert status == 404
         assert "error" in body
 
+    def test_rejected_requests_never_reset_the_connection(
+        self, server: tuple[str, FakeBackend, list[str]], monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        # Replying before reading the body made Windows reset the connection.
+        monkeypatch.setattr(serve, "MAX_BYTES", 1000)
+        url, _, _ = server
+        for _ in range(20):
+            assert request(f"{url}/nowhere", data=b"x" * 500)[0] == 404
+            assert request(f"{url}/transcribe", data=b"x" * 2000)[0] == 413
+
 
 class TestCreateServer:
     def test_loads_the_backend_of_a_run_config(
