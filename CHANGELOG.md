@@ -58,6 +58,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `mixing` module: draws training examples from real and synthetic speech
   at a chosen synthetic share, weighted by English-density bucket, with a
   seeded generator.
+- `tracking` module: experiment tracking in plain JSON files (`run.json`
+  and `metrics.jsonl`), with no account or server
+  ([ADR 0010](docs/adr/0010-experiment-tracking-with-json-run-logs.md)).
 - `conventions` module: `validate-dataset` and `check-prompts` flag tags,
   symbols read aloud, times with a colon, abbreviations with dots,
   PAIYANNOI and hesitation sounds in transcripts and prompts.
