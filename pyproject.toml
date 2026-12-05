@@ -22,6 +22,9 @@ dependencies = []
 [project.optional-dependencies]
 # Loading datasets from the Hugging Face Hub. Not installed in CI.
 hub = ["datasets>=3.0", "huggingface-hub>=2.5,<3"]
+# Writing synthetic training speech as FLAC (ADR 0009). The eSpeak NG
+# program itself is installed with the system package manager.
+tts = ["soundfile>=0.14,<1"]
 # Running speech recognition models (ADR 0007). uv installs the CPU build of
 # PyTorch; uv.lock pins the exact versions. Only the ASR smoke test job
 # installs it in CI.

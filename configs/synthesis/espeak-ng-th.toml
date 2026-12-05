@@ -1,0 +1,30 @@
+# Synthetic training speech with eSpeak NG's Thai voice, which reads
+# Latin-script words with English pronunciation. Four synthetic speakers
+# that differ in voice variant, speaking rate and pitch; each prompt is read
+# by two of them. Training split only (ADR 0009, docs/synthetic-speech.md).
+name = "espeak-ng-th"
+speakers_per_prompt = 2
+
+[backend]
+type = "espeak-ng"
+voice = "th"
+
+[[speakers]]
+variant = "m1"
+rate = 160
+pitch = 45
+
+[[speakers]]
+variant = "m3"
+rate = 185
+pitch = 35
+
+[[speakers]]
+variant = "f2"
+rate = 170
+pitch = 60
+
+[[speakers]]
+variant = "f4"
+rate = 150
+pitch = 70

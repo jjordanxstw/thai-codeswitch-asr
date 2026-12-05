@@ -49,6 +49,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Transcription guidelines for code-switched speech: English terms,
   loanwords, numbers, fillers, unclear speech and abbreviations
   (`docs/transcription-guidelines.md`).
+- `tts` module and optional `tts` extra: text-to-speech backends, starting
+  with eSpeak NG run as an external program
+  ([ADR 0009](docs/adr/0009-synthetic-training-speech-with-espeak-ng.md)).
+- `synthesis` module and `thai-codeswitch-asr synthesize` command: turn
+  checked prompts into a synthetic training release with provenance
+  (`docs/synthetic-speech.md`, `configs/synthesis/`).
 - `conventions` module: `validate-dataset` and `check-prompts` flag tags,
   symbols read aloud, times with a colon, abbreviations with dots,
   PAIYANNOI and hesitation sounds in transcripts and prompts.
@@ -86,5 +92,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Synthetic speech is allowed in the train split only; before, it was only
+  kept out of the test split.
 - [ADR 0002](docs/adr/0002-mixed-error-rate-as-primary-metric.md) (mixed
   error rate as the primary metric) is accepted.

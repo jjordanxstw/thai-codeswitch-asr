@@ -134,8 +134,9 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
         controller; have the consent form reviewed
   - [ ] Write prompts, then record, transcribe and review the first hours
         of real speech
-  - [ ] Synthetic augmentation with TTS (training only) and the first Hub
-        release
+  - [x] Synthetic training speech with eSpeak NG (`synthesize` command,
+        train split only; [docs/synthetic-speech.md](docs/synthetic-speech.md))
+  - [ ] First release on the Hugging Face Hub
 - [ ] **Phase 3 - Baselines:** benchmark open models (Whisper variants and
       Thai fine-tunes), results table and error analysis
   - [x] Evaluation harness with a Whisper backend, and pinned configs for
@@ -180,6 +181,9 @@ ones:
 
 - `hub`: loading datasets from the Hugging Face Hub
   (`uv sync --extra hub`).
+- `tts`: writing synthetic training speech with eSpeak NG, which is
+  installed separately (`uv sync --extra tts`). See
+  [ADR 0009](docs/adr/0009-synthetic-training-speech-with-espeak-ng.md).
 - `asr`: running speech recognition models with PyTorch and Transformers
   (`uv sync --extra asr`). uv installs the CPU build of PyTorch; for a GPU,
   install a CUDA build of PyTorch afterwards. See
@@ -198,8 +202,9 @@ uv run pytest -m asr
 ## Data and ethics
 
 Every recording is collected with informed, written consent, and personal
-information is removed before release. Synthetic speech is never used in the
-test split. See [docs/data-collection.md](docs/data-collection.md).
+information is removed before release. Synthetic speech is used for training
+only, never in the validation or test split. See
+[docs/data-collection.md](docs/data-collection.md).
 
 ## License
 

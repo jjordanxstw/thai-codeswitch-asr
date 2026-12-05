@@ -66,6 +66,11 @@ class TestInteger:
         with pytest.raises(ConfigError, match="'num_beams' must be at least 1"):
             options(num_beams=0).integer("num_beams", default=1, minimum=1)
 
+    def test_enforces_the_maximum(self) -> None:
+        assert options(pitch=99).integer("pitch", default=50, maximum=99) == 99
+        with pytest.raises(ConfigError, match="'pitch' must be at most 99"):
+            options(pitch=100).integer("pitch", default=50, maximum=99)
+
     def test_negative_values_without_minimum(self) -> None:
         assert options(offset=-3).integer("offset", default=0) == -3
 
@@ -80,6 +85,18 @@ class TestOptionalInteger:
     def test_enforces_the_minimum(self) -> None:
         with pytest.raises(ConfigError, match="must be at least 1"):
             options(max_new_tokens=0).optional_integer("max_new_tokens", minimum=1)
+
+
+class TestTables:
+    def test_returns_the_tables(self) -> None:
+        assert options(speakers=[{"a": 1}, {}]).tables("speakers") == [{"a": 1}, {}]
+
+    @pytest.mark.parametrize("value", [None, [], [{"a": 1}, "x"], {"a": 1}])
+    def test_needs_one_or_more_tables(self, value: object) -> None:
+        with pytest.raises(
+            ConfigError, match=r"'speakers' must be one or more \[\[speakers\]\] tables"
+        ):
+            options(speakers=value).tables("speakers")
 
 
 class TestFinish:

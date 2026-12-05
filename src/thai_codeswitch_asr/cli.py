@@ -11,6 +11,8 @@
   dataset, scores it and records everything needed to reproduce the run.
 - ``thai-codeswitch-asr report`` compares results files in a Markdown
   results table with an error analysis.
+- ``thai-codeswitch-asr synthesize`` turns prompt sentences into a
+  synthetic training release with a text-to-speech engine.
 """
 
 from __future__ import annotations
@@ -51,6 +53,12 @@ from thai_codeswitch_asr.prompts import check_prompts
 from thai_codeswitch_asr.report import corpus_to_dict, format_rate, render_markdown
 from thai_codeswitch_asr.results import ResultsError, load_run
 from thai_codeswitch_asr.scoring import AggregateScore, CorpusScore, score_corpus
+from thai_codeswitch_asr.synthesis import (
+    SynthesisError,
+    load_synthesis_config,
+    synthesize_release,
+)
+from thai_codeswitch_asr.tts import TtsError, create_tts_backend
 
 __all__ = ["build_parser", "main"]
 
@@ -186,6 +194,30 @@ def build_parser() -> argparse.ArgumentParser:
         help="length of the lists of missed terms, confusions and substitutions (default: 10)",
     )
     report.set_defaults(handler=_run_report)
+
+    synthesize = commands.add_parser(
+        "synthesize",
+        help="turn prompts into synthetic training speech",
+        description=(
+            "Check a prompts file, read every prompt aloud with the text-to-speech engine "
+            "and synthetic speakers of a synthesis config, and write a training release "
+            "(manifest.jsonl, speakers.jsonl, audio/, synthesis.json). Synthetic speech "
+            "goes to the train split only. Needs the 'tts' extra and eSpeak NG. See "
+            "docs/synthetic-speech.md."
+        ),
+    )
+    synthesize.add_argument("config", type=Path, help="synthesis config file (TOML)")
+    synthesize.add_argument("prompts", type=Path, help="prompts JSONL file")
+    synthesize.add_argument(
+        "--output-dir",
+        type=Path,
+        metavar="DIR",
+        help="new folder for the release (default: data/synthetic/<config name>)",
+    )
+    synthesize.add_argument(
+        "--limit", type=int, metavar="N", help="synthesize only the first N prompts"
+    )
+    synthesize.set_defaults(handler=_run_synthesize)
     return parser
 
 
@@ -362,6 +394,39 @@ def _run_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_synthesize(args: argparse.Namespace) -> int:
+    if args.limit is not None and args.limit < 1:
+        raise InputError("--limit must be at least 1")
+    config = load_synthesis_config(args.config)
+    checked = check_prompts(args.prompts, min_share=0.0)
+    for issue in checked.issues:
+        print(f"{PROGRAM}: {issue}", file=sys.stderr)
+    if not checked.ok:
+        raise InputError(f"{len(checked.issues)} problems in the prompts; fix them first")
+    backend = create_tts_backend(config.backend)
+    output_dir: Path = args.output_dir or Path("data") / "synthetic" / config.name
+    prompts_info = {
+        "path": args.prompts.as_posix(),
+        "sha256": _sha256(args.prompts),
+        "prompts": len(checked.prompts),
+        "limit": args.limit,
+    }
+    result = synthesize_release(
+        config,
+        checked.prompts[: args.limit],
+        backend,
+        output_dir,
+        prompts_info=prompts_info,
+        progress=lambda done, total: print(f"synthesized {done}/{total}", file=sys.stderr),
+    )
+    print(
+        f"{config.name}: {result.utterances} utterances, {result.speakers} speakers, "
+        f"{result.audio_seconds / 60:.1f} min of synthetic speech (train split)"
+    )
+    print(f"wrote the release to {output_dir.as_posix()}")
+    return 0
+
+
 def _use_safe_output() -> None:
     """Escape characters the console cannot show instead of crashing on them."""
     for stream in (sys.stdout, sys.stderr):
@@ -391,6 +456,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         JsonlError,
         OSError,
         ResultsError,
+        SynthesisError,
+        TtsError,
     ) as error:
         print(f"{PROGRAM}: error: {error}", file=sys.stderr)
         return 1

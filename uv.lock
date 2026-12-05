@@ -2069,6 +2069,9 @@ hub = [
     { name = "datasets" },
     { name = "huggingface-hub" },
 ]
+tts = [
+    { name = "soundfile" },
+]
 
 [package.dev-dependencies]
 dev = [
@@ -2086,11 +2089,12 @@ requires-dist = [
     { name = "huggingface-hub", marker = "extra == 'asr'", specifier = ">=2.5,<3" },
     { name = "huggingface-hub", marker = "extra == 'hub'", specifier = ">=2.5,<3" },
     { name = "soundfile", marker = "extra == 'asr'", specifier = ">=0.14,<1" },
+    { name = "soundfile", marker = "extra == 'tts'", specifier = ">=0.14,<1" },
     { name = "soxr", marker = "extra == 'asr'", specifier = ">=1.2,<2" },
     { name = "torch", marker = "extra == 'asr'", specifier = ">=2.15,<3", index = "https://download.pytorch.org/whl/cpu" },
     { name = "transformers", marker = "extra == 'asr'", specifier = ">=5.26,<6" },
 ]
-provides-extras = ["hub", "asr"]
+provides-extras = ["hub", "tts", "asr"]
 
 [package.metadata.requires-dev]
 dev = [

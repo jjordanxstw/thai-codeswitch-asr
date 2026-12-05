@@ -1,4 +1,4 @@
-"""Every run config shipped in configs/ must load and pin an exact model commit."""
+"""Every evaluation config in configs/baselines/ must load and pin an exact model commit."""
 
 import re
 from pathlib import Path
@@ -8,7 +8,7 @@ import pytest
 from thai_codeswitch_asr.backends.whisper import WhisperOptions
 from thai_codeswitch_asr.config import load_run_config
 
-CONFIGS = sorted((Path(__file__).resolve().parents[1] / "configs").rglob("*.toml"))
+CONFIGS = sorted((Path(__file__).resolve().parents[1] / "configs" / "baselines").glob("*.toml"))
 
 
 def test_configs_are_shipped() -> None:

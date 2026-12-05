@@ -101,7 +101,20 @@ class TestParseUtterance:
 
     def test_synthetic_speech_is_not_allowed_in_test(self) -> None:
         record = utterance(source="synthetic", prompt_id=...)
-        assert problems_of(record) == ["synthetic speech is not allowed in the test split"]
+        assert problems_of(record) == [
+            "synthetic speech is only allowed in the train split, not in test"
+        ]
+
+    def test_synthetic_speech_is_not_allowed_in_validation(self) -> None:
+        record = utterance(source="synthetic", split="validation", prompt_id=...)
+        assert problems_of(record) == [
+            "synthetic speech is only allowed in the train split, not in validation"
+        ]
+
+    def test_synthetic_speech_with_an_invalid_split_reports_the_split_only(self) -> None:
+        assert problems_of(utterance(source="synthetic", split="dev")) == [
+            "'split' must be one of train, validation, test"
+        ]
 
     def test_synthetic_speech_is_allowed_in_train(self) -> None:
         assert problems_of(utterance(source="synthetic", split="train")) == []

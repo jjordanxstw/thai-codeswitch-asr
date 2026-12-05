@@ -55,9 +55,14 @@ Collected per speaker, all optional except the ID:
 
 ## Synthetic speech
 
-- Synthetic clips are generated only with TTS models whose licenses allow it.
+- Synthetic clips are generated only with TTS engines whose licenses allow
+  redistributing the audio without non-commercial terms. The current engine
+  is eSpeak NG
+  ([ADR 0009](adr/0009-synthetic-training-speech-with-espeak-ng.md),
+  [synthetic-speech.md](synthetic-speech.md)).
 - Synthetic clips are labelled as synthetic in the metadata.
-- Synthetic clips are used for training only, never for testing.
+- Synthetic clips are used for training only, never for validation or
+  testing; the dataset validation enforces this.
 
 ## Storage and release
 

@@ -63,7 +63,8 @@ files. Consent forms are kept privately, linked to the random speaker ID.
 - Utterance IDs are unique, and so are speaker IDs.
 - Each speaker appears in exactly one split, so the test set measures new
   voices.
-- Synthetic speech is never in the test split.
+- Synthetic speech is only in the train split, never in validation or test
+  ([ADR 0009](adr/0009-synthetic-training-speech-with-espeak-ng.md)).
 - When a speakers file is given, every speaker in the manifest is listed in
   it.
 
