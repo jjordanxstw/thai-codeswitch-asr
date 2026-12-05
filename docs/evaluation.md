@@ -232,10 +232,10 @@ uv sync --extra asr
 uv run pytest -m asr
 ```
 
-It is not part of the default `pytest` run. The "ASR smoke test" workflow
-runs it on pushes and pull requests that change the evaluation code, the
-backends or the dependencies, and on request; it caches the downloaded
-model.
+It is not part of the default `pytest` run. The "Model smoke tests"
+workflow runs it, with the synthesis and training smoke tests, on pushes
+and pull requests that change the code they cover or the dependencies, and
+on request; it caches the downloaded model.
 
 ## From Python
 

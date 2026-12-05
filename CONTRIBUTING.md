@@ -68,12 +68,13 @@ uv run mypy
 uv run pytest
 ```
 
-If you changed the evaluation code, the backends or the dependencies, also
-run the smoke test, which downloads a tiny Whisper model:
+If you changed the evaluation, synthesis or training code, the backends or
+the dependencies, also run the smoke tests. They download a tiny Whisper
+model, and the `tts` tests need eSpeak NG (skipped without it):
 
 ```bash
-uv sync --extra asr
-uv run pytest -m asr
+uv sync --extra train --extra tts
+uv run pytest -m "asr or tts or train"
 ```
 
 Never commit audio, datasets or model weights. See

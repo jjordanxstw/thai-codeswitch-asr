@@ -131,3 +131,17 @@ folder, through the `adapter` option of the Whisper backend
 before decoding, and the results record its path, the SHA-256 of its
 weights and its LoRA settings, so `report` can compare adapters with the
 baselines.
+
+## Smoke test
+
+`tests/test_train_smoke.py` trains `openai/whisper-tiny` for four steps on
+generated tones on a CPU, with real and synthetic utterances mixed half
+and half, then scores the adapter through its `evaluate.toml`:
+
+```bash
+uv sync --extra train
+uv run pytest -m train
+```
+
+It checks that training runs end to end with the real libraries, not that
+the model improves.

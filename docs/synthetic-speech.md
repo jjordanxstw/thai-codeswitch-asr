@@ -71,3 +71,15 @@ summarizes it, and fine-tuning mixes it with real speech at a chosen share
 ([training.md](training.md)). Synthetic clips may be published with the
 dataset's training split once the dataset license is decided; the dataset
 card must then name the engine and its version.
+
+## Smoke test
+
+`tests/test_tts_smoke.py` synthesizes three prompts with the shipped config
+and the real eSpeak NG, then checks that the release validates and that its
+FLAC audio has the recorded durations. It is skipped when eSpeak NG is not
+installed:
+
+```bash
+uv sync --extra tts
+uv run pytest -m tts
+```
