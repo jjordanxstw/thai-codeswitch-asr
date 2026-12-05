@@ -11,9 +11,11 @@ one, and publishes the data and the model.
 
 > **Status:** early development. Text normalization and the metrics
 > (Phase 1) are done. For the evaluation set ([Phase 2](#roadmap)), the
-> tooling is ready and recording has not started yet. The benchmark harness
-> for Phase 3 is ready; no results are published until the evaluation set
-> exists.
+> tooling (including synthetic training speech) is ready and recording has
+> not started yet. The benchmark harness (Phase 3), the LoRA fine-tuning
+> pipeline (Phase 4) and the release templates and integration example
+> (Phase 5) are ready. No results or models are published until the
+> evaluation set exists.
 
 ## Why
 
