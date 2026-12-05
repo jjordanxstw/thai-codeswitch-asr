@@ -34,6 +34,20 @@ class TestString:
             options(model=value).string("model", default="x")
 
 
+class TestOptionalString:
+    def test_absent_is_none(self) -> None:
+        reader = options()
+        assert reader.optional_string("adapter") is None
+        reader.finish()
+
+    def test_returns_the_value(self) -> None:
+        assert options(adapter="out/a").optional_string("adapter") == "out/a"
+
+    def test_rejects_empty_strings(self) -> None:
+        with pytest.raises(ConfigError, match="'adapter' must be a non-empty string"):
+            options(adapter="").optional_string("adapter")
+
+
 class TestChoice:
     def test_accepts_a_listed_value(self) -> None:
         assert options(dtype="float16").choice("dtype", ["float32", "float16"], default="float32")
