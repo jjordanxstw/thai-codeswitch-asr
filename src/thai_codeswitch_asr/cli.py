@@ -13,6 +13,8 @@
   results table with an error analysis.
 - ``thai-codeswitch-asr synthesize`` turns prompt sentences into a
   synthetic training release with a text-to-speech engine.
+- ``thai-codeswitch-asr train`` fine-tunes Whisper with a LoRA adapter and
+  writes a run config that scores the adapter with ``evaluate``.
 """
 
 from __future__ import annotations
@@ -27,7 +29,7 @@ from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
 
-from thai_codeswitch_asr import __version__
+from thai_codeswitch_asr import __version__, finetune
 from thai_codeswitch_asr.audio import AudioError
 from thai_codeswitch_asr.comparison import render_comparison
 from thai_codeswitch_asr.config import ConfigError, load_run_config
@@ -48,6 +50,7 @@ from thai_codeswitch_asr.loader import (
 )
 from thai_codeswitch_asr.manifest import Split, Utterance, validate_dataset
 from thai_codeswitch_asr.metrics import DensityBucket, english_density
+from thai_codeswitch_asr.mixing import MixError
 from thai_codeswitch_asr.normalize import normalize
 from thai_codeswitch_asr.prompts import check_prompts
 from thai_codeswitch_asr.report import corpus_to_dict, format_rate, render_markdown
@@ -57,6 +60,12 @@ from thai_codeswitch_asr.synthesis import (
     SynthesisError,
     load_synthesis_config,
     synthesize_release,
+)
+from thai_codeswitch_asr.training import (
+    TrainingError,
+    load_train_config,
+    load_training_data,
+    run_training,
 )
 from thai_codeswitch_asr.tts import TtsError, create_tts_backend
 
@@ -218,6 +227,25 @@ def build_parser() -> argparse.ArgumentParser:
         "--limit", type=int, metavar="N", help="synthesize only the first N prompts"
     )
     synthesize.set_defaults(handler=_run_synthesize)
+
+    train = commands.add_parser(
+        "train",
+        help="fine-tune Whisper with a LoRA adapter",
+        description=(
+            "Fine-tune the Whisper model of a training config with a LoRA adapter on the "
+            "train split of its datasets, mixing real and synthetic speech as configured. "
+            "Writes run.json, metrics.jsonl, the adapter and evaluate.toml, a run config "
+            "that scores the adapter. Needs the 'train' extra. See docs/training.md."
+        ),
+    )
+    train.add_argument("config", type=Path, help="training config file (TOML)")
+    train.add_argument(
+        "--output-dir",
+        type=Path,
+        metavar="DIR",
+        help="new folder for the run (default: outputs/train/<config name>)",
+    )
+    train.set_defaults(handler=_run_train)
     return parser
 
 
@@ -427,6 +455,40 @@ def _run_synthesize(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_train(args: argparse.Namespace) -> int:
+    config = load_train_config(args.config)
+    output_dir: Path = args.output_dir or Path("outputs") / "train" / config.name
+    if output_dir.exists() and any(output_dir.iterdir()):
+        raise InputError(f"{output_dir.as_posix()} is not empty; choose a new folder")
+    data = load_training_data(config)
+    print(
+        f"{config.name}: {len(data.pool)} training and {len(data.validation)} validation "
+        "utterances",
+        file=sys.stderr,
+    )
+    engine = finetune.WhisperLoraEngine(config)
+    every = max(1, config.optimization.max_steps // 100)
+
+    def progress(step: int, total: int, loss: float) -> None:
+        if step % every == 0 or step == total:
+            print(f"step {step}/{total}: training loss {loss:.4f}", file=sys.stderr)
+
+    result = run_training(config, engine, data, output_dir, progress=progress)
+    summary = result.summary
+    print(
+        f"{config.name}: {summary['steps']} steps, "
+        f"final training loss {summary['final_train_loss']:.4f}"
+    )
+    if summary["best_validation_loss"] is not None:
+        print(
+            f"best validation loss {summary['best_validation_loss']:.4f} "
+            f"at step {summary['best_validation_step']}"
+        )
+    print(f"adapter: {result.adapter.as_posix()}")
+    print(f"score it: {PROGRAM} evaluate {result.evaluate_config.as_posix()} --dataset DIR")
+    return 0
+
+
 def _use_safe_output() -> None:
     """Escape characters the console cannot show instead of crashing on them."""
     for stream in (sys.stdout, sys.stderr):
@@ -454,9 +516,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         ImportError,
         InputError,
         JsonlError,
+        MixError,
         OSError,
         ResultsError,
         SynthesisError,
+        TrainingError,
         TtsError,
     ) as error:
         print(f"{PROGRAM}: error: {error}", file=sys.stderr)
