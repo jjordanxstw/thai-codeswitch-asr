@@ -7,7 +7,9 @@ result. The design is recorded in
 [ADR 0010](adr/0010-experiment-tracking-with-json-run-logs.md).
 
 No fine-tuned model or result is published yet: training needs the
-evaluation set from Phase 2.
+evaluation set from Phase 2. When an adapter is released, its Hub page uses
+the [model card template](templates/model-card.md), and the results go
+into the [write-up template](templates/results-write-up.md).
 
 ## Setup
 

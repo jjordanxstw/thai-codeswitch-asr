@@ -48,6 +48,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bilingual Thai and English consent form template, following the data
   collection policy and the PDPA (`docs/templates/consent-form.md`).
 - Hugging Face dataset card template (`docs/templates/dataset-card.md`).
+- Model card template for released adapters
+  (`docs/templates/model-card.md`) and a results write-up template
+  (`docs/templates/results-write-up.md`), both marked as not filled.
 - Transcription guidelines for code-switched speech: English terms,
   loanwords, numbers, fillers, unclear speech and abbreviations
   (`docs/transcription-guidelines.md`).
