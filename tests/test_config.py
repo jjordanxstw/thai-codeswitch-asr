@@ -87,6 +87,18 @@ class TestOptionalInteger:
             options(max_new_tokens=0).optional_integer("max_new_tokens", minimum=1)
 
 
+class TestTables:
+    def test_returns_the_tables(self) -> None:
+        assert options(speakers=[{"a": 1}, {}]).tables("speakers") == [{"a": 1}, {}]
+
+    @pytest.mark.parametrize("value", [None, [], [{"a": 1}, "x"], {"a": 1}])
+    def test_needs_one_or_more_tables(self, value: object) -> None:
+        with pytest.raises(
+            ConfigError, match=r"'speakers' must be one or more \[\[speakers\]\] tables"
+        ):
+            options(speakers=value).tables("speakers")
+
+
 class TestFinish:
     def test_passes_when_every_key_was_read(self) -> None:
         reader = options(model="m", num_beams=2)

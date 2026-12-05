@@ -13,6 +13,7 @@ import pytest
 from thai_codeswitch_asr import __version__
 from thai_codeswitch_asr.backends import BACKENDS
 from thai_codeswitch_asr.cli import main
+from thai_codeswitch_asr.tts import TTS_BACKENDS
 
 REFERENCES = [
     {"id": "u1", "text": "เดี๋ยว Deploy ขึ้น Production ก่อน", "speaker": "spk_1"},
@@ -503,3 +504,114 @@ class TestReport:
         with pytest.raises(SystemExit) as exit_info:
             main(["report"])
         assert exit_info.value.code == 2
+
+
+class FakeTts:
+    def describe(self) -> dict[str, Any]:
+        return {"type": "fake", "voice": "th"}
+
+    def check_speaker(self, options: Any) -> dict[str, Any]:
+        return dict(options)
+
+    def synthesize(self, text: str, speaker: Any) -> Any:
+        return types.SimpleNamespace(
+            samples=[0.0] * 16_000, sampling_rate=16_000, duration_seconds=1.0
+        )
+
+
+SYNTHESIS_CONFIG = (
+    'name = "fake-tts"\nspeakers_per_prompt = 2\n\n[backend]\ntype = "fake"\n\n'
+    "[[speakers]]\npitch = 40\n\n[[speakers]]\npitch = 60\n"
+)
+
+
+@pytest.fixture
+def synthesis(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> types.SimpleNamespace:
+    config = tmp_path / "fake-tts.toml"
+    config.write_text(SYNTHESIS_CONFIG, encoding="utf-8")
+    prompts = write_jsonl(
+        tmp_path / "prompts.jsonl",
+        [{"id": "p_1", "text": "เดี๋ยว deploy ก่อน"}, {"id": "p_2", "text": "ไปกินข้าว"}],
+    )
+    written: list[Path] = []
+
+    def write(path: Path, samples: Any, rate: int, **kwargs: Any) -> None:
+        written.append(path)
+        path.write_bytes(b"flac")
+
+    soundfile = types.ModuleType("soundfile")
+    soundfile.write = write  # type: ignore[attr-defined]
+    monkeypatch.setitem(sys.modules, "soundfile", soundfile)
+    monkeypatch.setitem(TTS_BACKENDS, "fake", lambda options: FakeTts())
+    monkeypatch.chdir(tmp_path)
+    return types.SimpleNamespace(config=config, prompts=prompts, written=written, tmp_path=tmp_path)
+
+
+class TestSynthesize:
+    def test_writes_a_training_release(
+        self, synthesis: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        assert main(["synthesize", str(synthesis.config), str(synthesis.prompts)]) == 0
+        captured = capsys.readouterr()
+        assert captured.out.splitlines() == [
+            "fake-tts: 4 utterances, 2 speakers, 0.1 min of synthetic speech (train split)",
+            "wrote the release to data/synthetic/fake-tts",
+        ]
+        assert captured.err.splitlines()[-1] == "synthesized 4/4"
+        release = synthesis.tmp_path / "data" / "synthetic" / "fake-tts"
+        assert main(["validate-dataset", str(release / "manifest.jsonl")]) == 0
+        provenance = json.loads((release / "synthesis.json").read_text(encoding="utf-8"))
+        assert provenance["prompts"]["prompts"] == 2
+        assert len(synthesis.written) == 4
+
+    def test_output_dir_and_limit(
+        self, synthesis: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        output = synthesis.tmp_path / "custom"
+        arguments = ["synthesize", str(synthesis.config), str(synthesis.prompts)]
+        assert main([*arguments, "--output-dir", str(output), "--limit", "1"]) == 0
+        assert "2 utterances" in capsys.readouterr().out
+        lines = (output / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
+        assert [json.loads(line)["prompt_id"] for line in lines] == ["p_1", "p_1"]
+
+    def test_prompts_with_problems_are_refused(
+        self, synthesis: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        write_jsonl(synthesis.prompts, [{"id": "p_1", "text": "โทร 0812345678 นะ"}])
+        assert main(["synthesize", str(synthesis.config), str(synthesis.prompts)]) == 1
+        error = capsys.readouterr().err
+        assert "possible personal information (phone number)" in error
+        assert "1 problems in the prompts; fix them first" in error
+        assert synthesis.written == []
+
+    def test_rejects_a_zero_limit(
+        self, synthesis: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        arguments = ["synthesize", str(synthesis.config), str(synthesis.prompts), "--limit", "0"]
+        assert main(arguments) == 1
+        assert "--limit must be at least 1" in capsys.readouterr().err
+
+    def test_reports_a_missing_engine(
+        self,
+        synthesis: types.SimpleNamespace,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        synthesis.config.write_text(
+            'name = "x"\n[backend]\ntype = "espeak-ng"\nprogram = "no-such-espeak"\n'
+            '[[speakers]]\nvariant = "m1"\n',
+            encoding="utf-8",
+        )
+        monkeypatch.setattr(shutil, "which", lambda program: None)
+        assert main(["synthesize", str(synthesis.config), str(synthesis.prompts)]) == 1
+        assert "'no-such-espeak' was not found" in capsys.readouterr().err
+
+    def test_reports_a_folder_that_is_not_empty(
+        self, synthesis: types.SimpleNamespace, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        output = synthesis.tmp_path / "taken"
+        output.mkdir()
+        (output / "x").write_text("x", encoding="utf-8")
+        arguments = ["synthesize", str(synthesis.config), str(synthesis.prompts)]
+        assert main([*arguments, "--output-dir", str(output)]) == 1
+        assert "is not empty" in capsys.readouterr().err
