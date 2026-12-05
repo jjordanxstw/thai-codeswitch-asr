@@ -8,6 +8,7 @@ from thai_codeswitch_asr.config import (
     ConfigError,
     Options,
     RunConfig,
+    check_name,
     load_run_config,
     parse_run_config,
 )
@@ -111,6 +112,62 @@ class TestTables:
             ConfigError, match=r"'speakers' must be one or more \[\[speakers\]\] tables"
         ):
             options(speakers=value).tables("speakers")
+
+
+class TestNumber:
+    def test_accepts_integers_and_floats(self) -> None:
+        assert options(lr=1).number("lr") == 1.0
+        assert options(lr=1e-4).number("lr") == 1e-4
+
+    def test_default_when_absent(self) -> None:
+        assert options().number("lr", default=0.5) == 0.5
+
+    @pytest.mark.parametrize("value", [None, True, "1e-4"])
+    def test_rejects_other_types(self, value: object) -> None:
+        with pytest.raises(ConfigError, match=r"'lr' (is required|must be a number)"):
+            options(lr=value).number("lr")
+
+    @pytest.mark.parametrize(
+        ("value", "bounds", "message"),
+        [
+            (-0.1, {"minimum": 0.0}, "must be at least 0"),
+            (1.5, {"maximum": 1.0}, "must be at most 1"),
+            (0.0, {"greater_than": 0.0}, "must be greater than 0"),
+        ],
+    )
+    def test_enforces_bounds(self, value: float, bounds: dict[str, float], message: str) -> None:
+        with pytest.raises(ConfigError, match=message):
+            options(lr=value).number("lr", **bounds)
+
+
+class TestStrings:
+    def test_returns_the_list(self) -> None:
+        assert options(m=["q_proj", "v_proj"]).strings("m", default=()) == ["q_proj", "v_proj"]
+
+    def test_default_when_absent(self) -> None:
+        assert options().strings("m", default=("q_proj",)) == ["q_proj"]
+
+    @pytest.mark.parametrize("value", [[], "q_proj", ["q_proj", ""], [1]])
+    def test_rejects_other_values(self, value: object) -> None:
+        with pytest.raises(ConfigError, match="'m' must be a list of non-empty strings"):
+            options(m=value).strings("m", default=())
+
+
+class TestRawAndOptionalTables:
+    def test_raw_marks_the_key_as_read(self) -> None:
+        reader = options(datasets=["a", {"repo": "b"}])
+        assert reader.raw("datasets") == ["a", {"repo": "b"}]
+        reader.finish()
+
+    def test_optional_table(self) -> None:
+        assert options().table("lora", required=False) == {}
+        assert options(lora={"r": 4}).table("lora", required=False) == {"r": 4}
+
+
+class TestCheckName:
+    def test_rejects_bad_names(self) -> None:
+        with pytest.raises(ConfigError, match="'name' must be 1-64"):
+            check_name("Bad Name")
 
 
 class TestFinish:
