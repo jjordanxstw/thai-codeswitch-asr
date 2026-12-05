@@ -223,7 +223,7 @@ class TestValidateDataset:
         manifest.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
         assert main(["validate-dataset", str(manifest)]) == 1
         error = capsys.readouterr().err
-        assert "manifest.jsonl:3: synthetic speech is not allowed in the test split" in error
+        assert "manifest.jsonl:3: synthetic speech is only allowed in the train split" in error
         assert "speaker 'spk_aaaa' is in several splits: test, train" in error
         assert "error: 2 problems found" in error
 

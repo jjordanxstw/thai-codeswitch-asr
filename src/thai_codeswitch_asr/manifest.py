@@ -59,7 +59,7 @@ class Source(StrEnum):
     SPONTANEOUS = "spontaneous"
     """A speaker answering a question in their own words."""
     SYNTHETIC = "synthetic"
-    """Text-to-speech output. Never allowed in the test split."""
+    """Text-to-speech output. Allowed in the train split only."""
 
 
 @dataclass(frozen=True, slots=True)
@@ -119,6 +119,7 @@ class ValidationResult:
 
 
 _SPLITS = tuple(split.value for split in Split)
+_EVALUATION_SPLITS = (Split.VALIDATION.value, Split.TEST.value)
 _SOURCES = tuple(source.value for source in Source)
 _UTTERANCE_FIELDS = frozenset(Utterance.__dataclass_fields__)
 _SPEAKER_FIELDS = frozenset(Speaker.__dataclass_fields__)
@@ -178,8 +179,8 @@ def parse_utterance(record: Mapping[str, Any]) -> tuple[Utterance | None, list[s
         problems.append(f"'split' must be one of {', '.join(_SPLITS)}")
     if not isinstance(source, str) or source not in _SOURCES:
         problems.append(f"'source' must be one of {', '.join(_SOURCES)}")
-    elif source == Source.SYNTHETIC and split == Split.TEST:
-        problems.append("synthetic speech is not allowed in the test split")
+    elif source == Source.SYNTHETIC and isinstance(split, str) and split in _EVALUATION_SPLITS:
+        problems.append(f"synthetic speech is only allowed in the train split, not in {split}")
     prompt_id = _optional_string(record, "prompt_id", problems)
     if source == Source.READ and record.get("prompt_id") is None:
         problems.append("'prompt_id' is required for read speech")

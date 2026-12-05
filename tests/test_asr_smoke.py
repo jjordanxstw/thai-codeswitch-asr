@@ -95,7 +95,7 @@ def release(tmp_path_factory: pytest.TempPathFactory) -> Path:
             "audio": f"audio/{name}.{extensions.get(name, 'wav')}",
             "text": text,
             "speaker_id": "spk_5a0e",
-            "split": "validation",
+            "split": "train",
             "source": "synthetic",
         }
         for name, text in texts.items()
@@ -125,7 +125,7 @@ def evaluated(release: Path, tmp_path_factory: pytest.TempPathFactory) -> Path:
     config = folder / "whisper-tiny-smoke.toml"
     config.write_text(CONFIG, encoding="utf-8")
     output = folder / "outputs"
-    arguments = ["evaluate", str(config), "--dataset", str(release), "--split", "validation"]
+    arguments = ["evaluate", str(config), "--dataset", str(release), "--split", "train"]
     assert main([*arguments, "--output-dir", str(output)]) == 0
     return output
 
@@ -172,7 +172,7 @@ class TestCommands:
         metadata = document["metadata"]
         assert metadata["backend"]["model"] == MODEL
         assert metadata["backend"]["resolved_revision"] == REVISION
-        assert metadata["dataset"]["split"] == "validation"
+        assert metadata["dataset"]["split"] == "train"
         assert metadata["runtime"]["audio_seconds"] == pytest.approx(34.5)
         assert metadata["runtime"]["real_time_factor"] > 0
         assert document["overall"]["utterances"] == 4
