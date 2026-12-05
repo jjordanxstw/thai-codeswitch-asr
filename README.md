@@ -180,6 +180,10 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
   - [x] Integration example: the `transcribe` command and a small HTTP
         service for a base model plus a LoRA adapter
         ([examples/serve.py](examples/serve.py))
+  - [x] Model card and results write-up templates, not filled
+        ([docs/templates/](docs/templates/))
+  - [ ] Release the model on the Hub and publish the write-up (needs
+        Phases 2 to 4)
 
 ## Repository layout
 
