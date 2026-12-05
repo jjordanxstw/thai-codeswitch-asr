@@ -119,3 +119,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kept out of the test split.
 - [ADR 0002](docs/adr/0002-mixed-error-rate-as-primary-metric.md) (mixed
   error rate as the primary metric) is accepted.
+
+### Fixed
+
+- The HTTP service example reads every request body before replying, so a
+  rejected request no longer resets the connection.
