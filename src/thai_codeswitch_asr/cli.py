@@ -15,6 +15,8 @@
   synthetic training release with a text-to-speech engine.
 - ``thai-codeswitch-asr train`` fine-tunes Whisper with a LoRA adapter and
   writes a run config that scores the adapter with ``evaluate``.
+- ``thai-codeswitch-asr transcribe`` transcribes audio files with the model
+  of a run config, for example a base model plus a trained adapter.
 """
 
 from __future__ import annotations
@@ -30,7 +32,8 @@ from pathlib import Path
 from typing import Any
 
 from thai_codeswitch_asr import __version__, finetune
-from thai_codeswitch_asr.audio import AudioError
+from thai_codeswitch_asr.audio import AudioError, read_audio
+from thai_codeswitch_asr.backends import create_backend
 from thai_codeswitch_asr.comparison import render_comparison
 from thai_codeswitch_asr.config import ConfigError, load_run_config
 from thai_codeswitch_asr.evaluate import (
@@ -246,6 +249,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="new folder for the run (default: outputs/train/<config name>)",
     )
     train.set_defaults(handler=_run_train)
+
+    transcribe = commands.add_parser(
+        "transcribe",
+        help="transcribe audio files with a model",
+        description=(
+            "Transcribe audio files with the backend of a run config, such as a baseline "
+            "config or the evaluate.toml that train writes for an adapter. Prints one line "
+            "per file: the path, a tab and the transcript. Needs the 'asr' extra, and the "
+            "'train' extra for an adapter."
+        ),
+    )
+    transcribe.add_argument("config", type=Path, help="run config file (TOML)")
+    transcribe.add_argument("audio", type=Path, nargs="+", help="audio files")
+    transcribe.add_argument(
+        "--json", action="store_true", help="print JSON lines with 'audio' and 'text'"
+    )
+    transcribe.set_defaults(handler=_run_transcribe)
     return parser
 
 
@@ -486,6 +506,21 @@ def _run_train(args: argparse.Namespace) -> int:
         )
     print(f"adapter: {result.adapter.as_posix()}")
     print(f"score it: {PROGRAM} evaluate {result.evaluate_config.as_posix()} --dataset DIR")
+    return 0
+
+
+def _run_transcribe(args: argparse.Namespace) -> int:
+    config = load_run_config(args.config)
+    backend = create_backend(config.backend, seed=config.seed)
+    paths: list[Path] = args.audio
+    for start in range(0, len(paths), config.batch_size):
+        batch = paths[start : start + config.batch_size]
+        texts = backend.transcribe([read_audio(path) for path in batch])
+        for path, text in zip(batch, texts, strict=True):
+            if args.json:
+                print(json.dumps({"audio": path.as_posix(), "text": text}, ensure_ascii=False))
+            else:
+                print(f"{path.as_posix()}	{text}")
     return 0
 
 
