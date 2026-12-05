@@ -36,6 +36,9 @@ asr = [
     "transformers>=5.26,<6",
 ]
 
+# LoRA fine-tuning (ADR 0011), and scoring trained adapters with evaluate.
+train = ["thai-codeswitch-asr[asr]", "peft>=0.22,<1"]
+
 [project.scripts]
 thai-codeswitch-asr = "thai_codeswitch_asr.cli:main"
 
@@ -102,6 +105,8 @@ module = [
     "datasets.*",
     "huggingface_hub",
     "huggingface_hub.*",
+    "peft",
+    "peft.*",
     "soundfile",
     "soxr",
     "torch",
