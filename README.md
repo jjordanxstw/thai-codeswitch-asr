@@ -101,6 +101,16 @@ uv run thai-codeswitch-asr report outputs/*/results.json -o reports/baselines.md
 
 See [docs/evaluation.md](docs/evaluation.md).
 
+To fine-tune, pick a training config; the run writes the adapter and a run
+config that scores it (`train` extra, `uv sync --extra train`):
+
+```bash
+uv run thai-codeswitch-asr train configs/train/lora-small-real.toml
+uv run thai-codeswitch-asr evaluate outputs/train/lora-small-real/evaluate.toml --dataset data/release
+```
+
+See [docs/training.md](docs/training.md).
+
 The same is available from Python:
 
 ```python
@@ -149,6 +159,14 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
         the results table (needs Phase 2)
 - [ ] **Phase 4 - Fine-tuning:** LoRA fine-tuning, ablations on data mix and
       synthetic share, experiment tracking
+  - [x] LoRA fine-tuning pipeline for Whisper (`train` command) with real
+        and synthetic data mixing by English density
+        ([docs/training.md](docs/training.md))
+  - [x] Ablation configs for synthetic share and density weights
+  - [x] Experiment tracking in JSON run logs, and scoring adapters with
+        `evaluate`
+  - [ ] Train on the evaluation set's training split, run the ablations
+        and compare them with the baselines (needs Phase 2)
 - [ ] **Phase 5 - Release:** model and model card on the Hub, a write-up of
       the results, an integration example
 
@@ -184,6 +202,8 @@ ones:
 - `tts`: writing synthetic training speech with eSpeak NG, which is
   installed separately (`uv sync --extra tts`). See
   [ADR 0009](docs/adr/0009-synthetic-training-speech-with-espeak-ng.md).
+- `train`: LoRA fine-tuning with PEFT, on top of `asr`
+  (`uv sync --extra train`). See [docs/training.md](docs/training.md).
 - `asr`: running speech recognition models with PyTorch and Transformers
   (`uv sync --extra asr`). uv installs the CPU build of PyTorch; for a GPU,
   install a CUDA build of PyTorch afterwards. See

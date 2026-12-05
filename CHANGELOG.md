@@ -61,6 +61,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `tracking` module: experiment tracking in plain JSON files (`run.json`
   and `metrics.jsonl`), with no account or server
   ([ADR 0010](docs/adr/0010-experiment-tracking-with-json-run-logs.md)).
+- Optional `train` extra (PEFT on top of `asr`), and the
+  `thai-codeswitch-asr train` command: LoRA fine-tuning of Whisper with an
+  explicit training loop (`training` module) and a Whisper LoRA engine
+  (`finetune` module) that writes the adapter, JSON run logs and
+  `evaluate.toml` ([ADR 0011](docs/adr/0011-lora-fine-tuning-of-whisper.md),
+  `docs/training.md`).
+- `adapter` option of the Whisper backend: scores a LoRA adapter, recorded
+  with its weight hash.
+- Ablation configs for synthetic share and density weights
+  (`configs/train/`).
 - `conventions` module: `validate-dataset` and `check-prompts` flag tags,
   symbols read aloud, times with a colon, abbreviations with dots,
   PAIYANNOI and hesitation sounds in transcripts and prompts.

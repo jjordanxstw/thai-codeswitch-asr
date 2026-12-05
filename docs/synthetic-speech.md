@@ -67,7 +67,7 @@ engine reads exactly what it is given.
 ## Using synthetic speech
 
 A synthetic release is a normal release folder, so `validate-dataset`
-summarizes it, and fine-tuning can mix it with real speech at a chosen
-share. Synthetic clips may be
-published with the dataset's training split once the dataset license is
-decided; the dataset card must then name the engine and its version.
+summarizes it, and fine-tuning mixes it with real speech at a chosen share
+([training.md](training.md)). Synthetic clips may be published with the
+dataset's training split once the dataset license is decided; the dataset
+card must then name the engine and its version.
