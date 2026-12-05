@@ -66,6 +66,11 @@ class TestInteger:
         with pytest.raises(ConfigError, match="'num_beams' must be at least 1"):
             options(num_beams=0).integer("num_beams", default=1, minimum=1)
 
+    def test_enforces_the_maximum(self) -> None:
+        assert options(pitch=99).integer("pitch", default=50, maximum=99) == 99
+        with pytest.raises(ConfigError, match="'pitch' must be at most 99"):
+            options(pitch=100).integer("pitch", default=50, maximum=99)
+
     def test_negative_values_without_minimum(self) -> None:
         assert options(offset=-3).integer("offset", default=0) == -3
 
