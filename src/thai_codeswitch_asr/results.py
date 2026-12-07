@@ -3,7 +3,9 @@
 A results file stores the normalized reference and hypothesis of every
 utterance. :func:`load_run` scores them again, so a report always works
 from the same counts, and checks the result against the totals stored in
-the file to catch edited or truncated files.
+the file to catch edited or truncated files. Files written by ``evaluate``
+also give each utterance's speaker, which the bootstrap intervals of
+``report`` use.
 """
 
 from __future__ import annotations
@@ -33,6 +35,9 @@ class Run:
     path: Path
     metadata: Mapping[str, Any]
     corpus: CorpusScore
+    speakers: Mapping[str, str] | None = None
+    """Speaker ID of every utterance, by utterance ID, or ``None`` when the
+    file does not give one for every utterance (for example ``score``)."""
 
 
 def _name(path: Path, metadata: Mapping[str, Any]) -> str:
@@ -63,6 +68,15 @@ def _triples(path: Path, utterances: Any) -> list[tuple[str, str, str]]:
     return triples
 
 
+def _speakers(utterances: list[Any]) -> dict[str, str] | None:
+    speakers = {
+        item["id"]: item["speaker_id"]
+        for item in utterances
+        if isinstance(item.get("speaker_id"), str) and item["speaker_id"]
+    }
+    return speakers if len(speakers) == len(utterances) else None
+
+
 def load_run(path: Path) -> Run:
     """Read a results file and score its utterances again.
 
@@ -90,4 +104,10 @@ def load_run(path: Path) -> Run:
             f"{path}: the stored totals do not match the utterances; "
             "the file may have been edited or truncated"
         )
-    return Run(name=_name(path, metadata), path=path, metadata=metadata, corpus=corpus)
+    return Run(
+        name=_name(path, metadata),
+        path=path,
+        metadata=metadata,
+        corpus=corpus,
+        speakers=_speakers(document["utterances"]),
+    )

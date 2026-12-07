@@ -6,10 +6,10 @@ run config names, scores the transcripts with the same metrics as
 
 - ``hypotheses.jsonl``: one ``{"id": ..., "text": ...}`` object per
   utterance, in dataset order, so it can be scored again with ``score``;
-- ``results.json``: every count, overall and per English-density bucket,
-  and everything needed to reproduce the run: the config, the model and its
-  revision, the decoding options, the dataset and its revision, the code
-  version and the runtime;
+- ``results.json``: every count, overall, per English-density bucket and
+  per utterance (with its speaker), and everything needed to reproduce the
+  run: the config, the model and its revision, the decoding options, the
+  dataset and its revision, the code version and the runtime;
 - ``report.md``: a Markdown report of the scores.
 
 The format of the results is described in ``docs/evaluation.md`` and the
@@ -295,6 +295,11 @@ def evaluate(
     }
     results_path = output_dir / RESULTS_FILE
     document = corpus_to_dict(corpus, metadata=metadata)
+    # The speaker of each utterance lets ``report`` draw whole speakers in its
+    # bootstrap intervals (ADR 0014).
+    speakers = {utterance.id: utterance.speaker_id for utterance in utterances}
+    for item in document["utterances"]:
+        item["speaker_id"] = speakers[item["id"]]
     _write_text(results_path, json.dumps(document, ensure_ascii=False, indent=2) + "\n")
     report_path = output_dir / REPORT_FILE
     _write_text(report_path, render_markdown(corpus, metadata=describe_run(metadata)))
