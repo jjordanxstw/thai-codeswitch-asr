@@ -492,6 +492,31 @@ class TestReport:
         assert main(["report", str(paths[0]), "--top", "-1"]) == 1
         assert "--top must not be negative" in capsys.readouterr().err
 
+    def test_sets_the_bootstrap_draws_and_seed(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        paths = self.results_files(tmp_path)
+        capsys.readouterr()
+        assert main(["report", *map(str, paths), "--resamples", "50", "--seed", "3"]) == 0
+        output = capsys.readouterr().out
+        assert "from 50 draws of utterances with replacement (seed 3)" in output
+        assert "## Paired comparison" in output
+
+    def test_zero_resamples_leave_the_intervals_out(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        paths = self.results_files(tmp_path)
+        capsys.readouterr()
+        assert main(["report", *map(str, paths), "--resamples", "0"]) == 0
+        assert "## Confidence intervals" not in capsys.readouterr().out
+
+    def test_rejects_negative_resamples(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        paths = self.results_files(tmp_path)
+        assert main(["report", str(paths[0]), "--resamples", "-1"]) == 1
+        assert "--resamples must not be negative" in capsys.readouterr().err
+
     def test_reports_an_invalid_results_file(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:

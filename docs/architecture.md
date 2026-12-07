@@ -87,6 +87,9 @@ command ([dataset-format.md](dataset-format.md),
 - `evaluate` writes hypotheses, a results JSON file with the provenance of
   the run, and a Markdown report to `outputs/<run name>/`
   ([evaluation.md](evaluation.md)).
+- `report` compares runs with bootstrap confidence intervals and a paired
+  comparison against the best run
+  ([ADR 0012](adr/0012-bootstrap-confidence-intervals.md)).
 - Models run behind a small backend interface, so new model families do not
   change the metrics or reports
   ([ADR 0007](adr/0007-pluggable-speech-recognition-backends.md)).

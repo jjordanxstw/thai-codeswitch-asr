@@ -115,6 +115,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`configs/baselines/`).
 - `docs/metrics.md`, the exact specification of normalization,
   tokenization, alignment, the metrics and corpus aggregation.
+- `report` shows 95% bootstrap confidence intervals of MER and English-term
+  recall for every run, and compares each run's MER with the best run's on
+  the same draws of utterances; `--resamples` and `--seed` control the
+  draws, and the `significance` module computes them
+  ([ADR 0012](docs/adr/0012-bootstrap-confidence-intervals.md)).
 
 ### Changed
 

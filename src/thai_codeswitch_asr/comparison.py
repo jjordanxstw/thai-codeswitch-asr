@@ -5,6 +5,9 @@
 
 - a results table with MER, CER, English-term recall and precision and the
   real-time factor of every run;
+- bootstrap confidence intervals of MER and English-term recall, and, for
+  runs on the same utterances, how each run's MER compares with the best
+  run's (:mod:`thai_codeswitch_asr.significance`);
 - MER and English-term recall per English-density bucket, side by side;
 - the English terms missed most often, per run;
 - per run, an error analysis (:mod:`thai_codeswitch_asr.analysis`): errors
@@ -26,6 +29,15 @@ from thai_codeswitch_asr.metrics import DensityBucket, english_terms
 from thai_codeswitch_asr.report import describe_run, format_rate, markdown_table
 from thai_codeswitch_asr.results import Run
 from thai_codeswitch_asr.scoring import AggregateScore
+from thai_codeswitch_asr.significance import (
+    DEFAULT_CONFIDENCE,
+    DEFAULT_RESAMPLES,
+    Ratio,
+    interval,
+    mer_ratio,
+    paired_difference,
+    term_recall_ratio,
+)
 from thai_codeswitch_asr.tokens import TokenKind
 
 __all__ = ["SCRIPT_NAMES", "render_comparison"]
@@ -89,6 +101,85 @@ def _results_rows(runs: Sequence[Run], labels: Sequence[str]) -> list[list[str]]
             ]
         )
     return rows
+
+
+def _interval_cell(run: Run, ratio: Ratio, resamples: int, seed: int) -> str:
+    scores = list(run.corpus.utterances.values())
+    found = interval(scores, ratio, resamples=resamples, seed=seed)
+    return "n/a" if found is None else f"{format_rate(found.low)} to {format_rate(found.high)}"
+
+
+def _interval_lines(
+    runs: Sequence[Run], labels: Sequence[str], resamples: int, seed: int
+) -> list[str]:
+    level = f"{DEFAULT_CONFIDENCE:.0%}"
+    rows = [
+        [
+            label,
+            format_rate(run.corpus.overall.mer.error_rate),
+            _interval_cell(run, mer_ratio, resamples, seed),
+            format_rate(run.corpus.overall.terms.recall),
+            _interval_cell(run, term_recall_ratio, resamples, seed),
+        ]
+        for run, label in zip(runs, labels, strict=True)
+    ]
+    header = ["Run", "MER", f"MER {level} interval", "Term recall", f"Term recall {level} interval"]
+    return [
+        f"{level} bootstrap intervals from {resamples} draws of utterances with replacement "
+        f"(seed {seed}). They show how much the rates could change with another sample of "
+        "utterances like these; see docs/evaluation.md.",
+        "",
+        *markdown_table(header, rows),
+    ]
+
+
+def _points(difference: float) -> str:
+    return f"{difference * 100:+.2f}"
+
+
+def _paired_lines(
+    runs: Sequence[Run], labels: Sequence[str], resamples: int, seed: int
+) -> list[str]:
+    rated = [i for i, run in enumerate(runs) if run.corpus.overall.mer.error_rate is not None]
+    if not rated:
+        return ["No run has an MER to compare."]
+    best = min(rated, key=lambda i: runs[i].corpus.overall.mer.error_rate or 0.0)
+    best_scores = list(runs[best].corpus.utterances.values())
+    level = f"{DEFAULT_CONFIDENCE:.0%}"
+    rows = []
+    for index in rated:
+        if index == best:
+            continue
+        found = paired_difference(
+            list(runs[index].corpus.utterances.values()),
+            best_scores,
+            resamples=resamples,
+            seed=seed,
+        )
+        # No draw has a rate only when nearly every reference is empty.
+        cells = (
+            ["n/a"] * 3
+            if found is None
+            else [
+                _points(found.difference),
+                f"{_points(found.interval.low)} to {_points(found.interval.high)}",
+                format_rate(1.0 - found.lower_share),
+            ]
+        )
+        rows.append([labels[index], *cells])
+    header = [
+        "Run",
+        f"MER minus {labels[best]} (points)",
+        f"{level} interval",
+        f"Draws where {labels[best]} is lower",
+    ]
+    return [
+        f"Each run against {labels[best]}, the run with the lowest MER, on the same draws of "
+        "utterances. When the interval does not include zero, the gap is unlikely to come from "
+        "the choice of utterances alone.",
+        "",
+        *markdown_table(header, rows),
+    ]
 
 
 def _bucket_table(
@@ -199,14 +290,24 @@ def _analysis_lines(run: Run, top: int) -> list[str]:
     return lines
 
 
-def render_comparison(runs: Sequence[Run], *, top: int = 10) -> str:
+def render_comparison(
+    runs: Sequence[Run],
+    *,
+    top: int = 10,
+    resamples: int = DEFAULT_RESAMPLES,
+    seed: int = 0,
+) -> str:
     """Return a Markdown report comparing runs, with an error analysis of each.
 
     ``top`` limits the lists of missed terms, confusions and substitutions.
-    Raises :class:`ValueError` if ``runs`` is empty.
+    ``resamples`` is the number of bootstrap draws for the confidence
+    intervals, made with ``seed``; 0 leaves the intervals out. Raises
+    :class:`ValueError` if ``runs`` is empty or ``resamples`` is negative.
     """
     if not runs:
         raise ValueError("no runs to compare")
+    if resamples < 0:
+        raise ValueError(f"resamples must not be negative, got {resamples}")
     labels = _labels(runs)
     comparable = _comparable(runs)
     lines = [
@@ -234,6 +335,22 @@ def render_comparison(runs: Sequence[Run], *, top: int = 10) -> str:
     lines += [
         "RTF is the real-time factor: time spent in the model divided by audio length.",
         "",
+    ]
+    if resamples:
+        lines += [
+            "## Confidence intervals",
+            "",
+            *_interval_lines(runs, labels, resamples, seed),
+            "",
+        ]
+        if comparable and len(runs) > 1:
+            lines += [
+                "## Paired comparison",
+                "",
+                *_paired_lines(runs, labels, resamples, seed),
+                "",
+            ]
+    lines += [
         "## MER by English density",
         "",
         *_bucket_table(runs, labels, lambda total: total.mer.error_rate, comparable),

@@ -59,6 +59,7 @@ from thai_codeswitch_asr.prompts import check_prompts
 from thai_codeswitch_asr.report import corpus_to_dict, format_rate, render_markdown
 from thai_codeswitch_asr.results import ResultsError, load_run
 from thai_codeswitch_asr.scoring import AggregateScore, CorpusScore, score_corpus
+from thai_codeswitch_asr.significance import DEFAULT_RESAMPLES
 from thai_codeswitch_asr.synthesis import (
     SynthesisError,
     load_synthesis_config,
@@ -204,6 +205,19 @@ def build_parser() -> argparse.ArgumentParser:
         default=10,
         metavar="N",
         help="length of the lists of missed terms, confusions and substitutions (default: 10)",
+    )
+    report.add_argument(
+        "--resamples",
+        type=int,
+        default=DEFAULT_RESAMPLES,
+        metavar="N",
+        help=(
+            "bootstrap draws for the confidence intervals; 0 leaves them out "
+            f"(default: {DEFAULT_RESAMPLES})"
+        ),
+    )
+    report.add_argument(
+        "--seed", type=int, default=0, help="seed of the bootstrap draws (default: 0)"
     )
     report.set_defaults(handler=_run_report)
 
@@ -432,8 +446,10 @@ def _run_evaluate(args: argparse.Namespace) -> int:
 def _run_report(args: argparse.Namespace) -> int:
     if args.top < 0:
         raise InputError("--top must not be negative")
+    if args.resamples < 0:
+        raise InputError("--resamples must not be negative")
     runs = [load_run(path) for path in args.results]
-    text = render_comparison(runs, top=args.top)
+    text = render_comparison(runs, top=args.top, resamples=args.resamples, seed=args.seed)
     if args.output is None:
         sys.stdout.write(text)
         return 0

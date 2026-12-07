@@ -160,7 +160,9 @@ uv run thai-codeswitch-asr report outputs/*/results.json -o reports/baselines.md
 
 `report` reads results files from `evaluate` (or `score --json`) and writes
 a Markdown report; without `-o` it prints it. `--top N` sets the length of
-the ranked lists (default 10). Each file is scored again from the
+the ranked lists (default 10), `--resamples N` the number of bootstrap
+draws for the confidence intervals (default 1000; 0 leaves them out) and
+`--seed` their seed (default 0). Each file is scored again from the
 normalized texts it stores, and a file whose stored totals do not match its
 utterances is rejected as edited or truncated.
 
@@ -169,6 +171,8 @@ The report has these sections:
 | Section | Content |
 |---|---|
 | Results | One row per run: model, utterances, MER, CER, English-term recall and precision, real-time factor |
+| Confidence intervals | One row per run: MER and English-term recall with their 95% bootstrap intervals |
+| Paired comparison | For runs on the same utterances: each run's MER minus the best run's, with its 95% interval and the share of draws in which the best run is lower |
 | MER by English density, English-term recall by English density | One column per run, one row per density bucket |
 | Most missed English terms | The terms missed most often over all runs, with the misses of each run |
 | Error analysis | Per run, the four tables described below |
@@ -177,6 +181,27 @@ The report has these sections:
 If the runs were not scored on the same utterances and references, the
 report says so and shows utterance counts next to every rate. Runs with
 `--limit` are flagged.
+
+### Confidence intervals
+
+A test set is one sample of the speech a model could meet, so its rates
+are estimates. The intervals show how much they could change with another
+sample of utterances like these
+([ADR 0012](adr/0012-bootstrap-confidence-intervals.md)):
+
+- each of the draws picks as many utterances as the test set has, with
+  replacement, and scores them as a corpus: total edits over total
+  reference length, as everywhere else. The interval holds the central 95%
+  of the draws' rates;
+- the paired comparison scores two runs on the same draws. The difference
+  of their MER is in percentage points: `+3.10` means three point one
+  points more errors than the best run. When its interval does not include
+  zero, the gap is unlikely to come from the choice of utterances alone;
+- utterances are drawn one by one, as if independent. Utterances of the
+  same speaker or recording are not, so treat the intervals as a lower
+  bound on the uncertainty, especially for small test sets.
+
+### Error analysis
 
 The error analysis uses the same token alignment as MER
 ([metrics.md](metrics.md), sections 2 and 3):
