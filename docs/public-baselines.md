@@ -23,27 +23,31 @@ everything are in [benchmarks/public/](../benchmarks/public/).
 MER is the mixed error rate (Thai per character, English per word; lower
 is better). "English kept" is English-term recall: the share of English
 words in the reference that the model wrote as English words in Latin
-script (higher is better). Brackets hold 95% bootstrap intervals over
-utterances ([evaluation.md](evaluation.md#confidence-intervals)). RTF is
+script (higher is better). Brackets hold 95% bootstrap intervals
+([evaluation.md](evaluation.md#confidence-intervals)). On TVSpeech they
+draw whole videos, one speaker each (18 in all,
+[ADR 0014](adr/0014-resample-whole-speakers-in-the-bootstrap.md)); on
+CS-FLEURS, which has a single synthetic voice, they draw single utterances
+and are a lower bound on the uncertainty. RTF is
 the real-time factor on a laptop RTX 3060 in float16: 0.013 transcribes an
 hour of audio in 47 seconds.
 
 | Model | TVSpeech MER (%) | TVSpeech English kept (%) | CS-FLEURS MER (%) | CS-FLEURS English kept (%) | RTF, TVSpeech |
 |---|---|---|---|---|---|
-| Whisper small (244M) | 38.8 (34.9-42.8) | 29.0 (22.6-36.2) | 51.6 (43.2-61.6) | 0.5 (0.0-1.1) | 0.014 |
-| Whisper medium (769M) | 25.7 (23.8-28.0) | 39.8 (32.0-46.8) | 63.3 (52.5-76.7) | 0.3 (0.0-0.6) | 0.030 |
-| Whisper large-v3 turbo (809M) | 23.6 (21.6-25.7) | 57.4 (51.3-63.5) | 45.7 (37.9-55.4) | 0.9 (0.0-1.9) | 0.013 |
-| Whisper large-v3 (1.55B) | 17.4 (16.2-18.9) | 58.2 (52.2-64.8) | 23.7 (21.9-25.7) | 0.9 (0.2-1.7) | 0.088 |
-| Thonburian Whisper medium (769M) | 14.2 (13.2-15.2) | 57.6 (50.6-64.1) | 31.6 (24.9-40.4) | 0.7 (0.2-1.2) | 0.027 |
-| Thonburian Whisper large-v3 (1.55B) | 14.2 (13.2-15.2) | 57.9 (51.5-64.2) | 28.0 (22.4-34.7) | 0.9 (0.3-1.6) | 0.093 |
-| Pathumma Whisper large-v3 (1.55B) | **10.1** (9.3-10.9) | 41.5 (33.8-48.7) | **22.5** (19.2-27.8) | 0.4 (0.1-0.8) | 0.104 |
+| Whisper small (244M) | 38.8 (35.2-43.7) | 29.0 (19.6-44.5) | 51.6 (43.2-61.6) | 0.5 (0.0-1.1) | 0.014 |
+| Whisper medium (769M) | 25.7 (23.2-28.8) | 39.8 (27.9-55.9) | 63.3 (52.5-76.7) | 0.3 (0.0-0.6) | 0.030 |
+| Whisper large-v3 turbo (809M) | 23.6 (20.5-26.5) | 57.4 (44.8-70.6) | 45.7 (37.9-55.4) | 0.9 (0.0-1.9) | 0.013 |
+| Whisper large-v3 (1.55B) | 17.4 (14.7-19.4) | 58.2 (47.0-68.8) | 23.7 (21.9-25.7) | 0.9 (0.2-1.7) | 0.088 |
+| Thonburian Whisper medium (769M) | 14.2 (11.1-17.4) | 57.6 (45.1-69.1) | 31.6 (24.9-40.4) | 0.7 (0.2-1.2) | 0.027 |
+| Thonburian Whisper large-v3 (1.55B) | 14.2 (11.1-17.3) | 57.9 (49.3-71.5) | 28.0 (22.4-34.7) | 0.9 (0.3-1.6) | 0.093 |
+| Pathumma Whisper large-v3 (1.55B) | **10.1** (8.9-11.6) | 41.5 (31.3-56.3) | **22.5** (19.2-27.8) | 0.4 (0.1-0.8) | 0.104 |
 
 ## What the numbers say
 
 - **The lowest error rate is not the best code-switching.** On real speech,
   Pathumma Whisper large-v3 makes the fewest errors by a clear margin: 4.1
-  points (3.2 to 4.9) fewer than either Thonburian model, and ahead in every
-  bootstrap draw. But it writes half of the English words in Thai script
+  points (1.4 to 7.1) fewer than either Thonburian model, and ahead in every
+  bootstrap draw of videos. But it writes half of the English words in Thai script
   (`Jack Ma` as `แจ๊กมา`, `King Dyke` as `คิงไดท์`), against about a quarter
   for the other large models, and keeps 41.5% of them in English against
   58%. Its Thai is that much better. This is why the project reports
@@ -51,8 +55,8 @@ hour of audio in 47 seconds.
 - **Thai fine-tunes beat the original models on real speech.** Both
   Thonburian models make about 14% errors against 17.4% for Whisper
   large-v3, while keeping as much English. Thonburian medium and large-v3
-  cannot be told apart on this set (difference 0.0 points, interval -0.5 to
-  +0.6), and medium runs about three times faster.
+  cannot be told apart on this set (difference 0.0 points, interval -0.6 to
+  +0.8), and medium runs about three times faster.
 - **English phrases inside Thai sentences are lost.** On CS-FLEURS every
   model keeps under 1% of the English words in English. The error
   analysis of `report` shows how: the OpenAI models write about half of
@@ -118,18 +122,24 @@ large-v3 has the lowest MER on both.
 
 | Model | TVSpeech | CS-FLEURS |
 |---|---|---|
-| Whisper small | +28.8 (+24.9 to +32.9) | +29.1 (+21.5 to +37.3) |
-| Whisper medium | +15.7 (+13.8 to +17.9) | +40.8 (+30.8 to +53.3) |
-| Whisper large-v3 turbo | +13.5 (+11.7 to +15.7) | +23.2 (+15.4 to +31.6) |
-| Whisper large-v3 | +7.3 (+6.2 to +8.8) | +1.2 (-3.7 to +4.4) |
-| Thonburian Whisper medium | +4.2 (+3.3 to +5.0) | +9.1 (+2.8 to +17.5) |
-| Thonburian Whisper large-v3 | +4.1 (+3.2 to +4.9) | +5.5 (-0.6 to +12.0) |
+| Whisper small | +28.8 (+25.4 to +33.5) | +29.1 (+21.5 to +37.3) |
+| Whisper medium | +15.7 (+13.4 to +18.3) | +40.8 (+30.8 to +53.3) |
+| Whisper large-v3 turbo | +13.5 (+11.0 to +15.9) | +23.2 (+15.4 to +31.6) |
+| Whisper large-v3 | +7.3 (+5.2 to +8.8) | +1.2 (-3.7 to +4.4) |
+| Thonburian Whisper medium | +4.2 (+1.6 to +7.1) | +9.1 (+2.8 to +17.5) |
+| Thonburian Whisper large-v3 | +4.1 (+1.4 to +7.1) | +5.5 (-0.6 to +12.0) |
 
 On real speech, Pathumma Whisper large-v3 is ahead of every other model in
-every draw. On CS-FLEURS, Whisper large-v3 and Thonburian Whisper large-v3
-are within the noise of it. The intervals treat utterances as
-independent; utterances from the same video or synthetic voice are not,
-so the real uncertainty is somewhat larger.
+every draw of videos. On CS-FLEURS, Whisper large-v3 and Thonburian Whisper
+large-v3 are within the noise of it.
+
+Drawing whole videos matters. The 300 TVSpeech clips come from only 18
+videos, up to 59 clips each, and a model that struggles with one voice
+struggles with all of its clips. Drawn clip by clip, as in the first
+version of this page, the intervals were two to three times narrower: for
+example 13.2-15.2% instead of 11.1-17.3% for Thonburian Whisper large-v3,
+and +3.2 to +4.9 instead of +1.4 to +7.1 points for its gap to Pathumma.
+The conclusions did not change.
 
 ## The Thai language token
 
@@ -139,8 +149,8 @@ large-v3 detect the language of each clip instead:
 
 | Decoding | TVSpeech MER (%) | TVSpeech English kept (%) | CS-FLEURS MER (%) | CS-FLEURS English kept (%) |
 |---|---|---|---|---|
-| Thai token | 17.4 (16.2-18.9) | 58.2 (52.2-64.8) | 23.7 (21.9-25.7) | 0.9 (0.2-1.7) |
-| Language detected | 17.4 (16.2-18.9) | 58.2 (52.2-64.8) | 24.1 (22.1-26.4) | 2.5 (1.5-3.7) |
+| Thai token | 17.4 (14.7-19.4) | 58.2 (47.0-68.8) | 23.7 (21.9-25.7) | 0.9 (0.2-1.7) |
+| Language detected | 17.4 (14.7-19.4) | 58.2 (47.0-68.8) | 24.1 (22.1-26.4) | 2.5 (1.5-3.7) |
 
 - On TVSpeech, Whisper detects Thai for all 300 clips, so the transcripts
   are identical, word for word. The English it misses on real speech is
@@ -170,6 +180,10 @@ models need to switch inside a sentence, not choose a language for it.
 - CS-FLEURS is synthetic, which the dataset format allows only in the train
   split (ADR 0006); it was evaluated with `--split train`, never trained
   on.
+- The results files of these runs were written before `evaluate` stored
+  each utterance's speaker. For the intervals, the speaker IDs were added
+  from the prepared manifests by utterance ID; a new run of
+  `benchmarks/public/run.sh` writes them itself.
 - Machine: Intel Core i5-12500H laptop, NVIDIA RTX 3060 Laptop GPU (6 GB),
   Windows 11, PyTorch 2.15 with CUDA 13.2, transformers 5.26.
   2026-12-06 and 2026-12-07; the last three runs (Pathumma on CS-FLEURS

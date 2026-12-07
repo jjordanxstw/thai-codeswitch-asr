@@ -41,6 +41,9 @@ the format allows only in the train split, so it is evaluated with
 one extra run of Whisper large-v3 that detects the language instead of
 forcing the Thai token. It then writes `outputs/public/<set>-report.md`
 with `report`, including 95% bootstrap intervals and a paired comparison
-against the best run. A test checks that the copies match the baselines.
+against the best run. On TVSpeech the intervals draw whole videos (one
+speaker each); CS-FLEURS has a single synthetic voice, so its intervals
+draw single utterances. A test checks that the copies match the
+baselines.
 
 On a laptop RTX 3060 (6 GB), the 16 runs take about 2 hours.
