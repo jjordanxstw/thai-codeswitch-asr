@@ -3,6 +3,7 @@ from typing import Any
 
 import pytest
 
+from thai_codeswitch_asr import comparison
 from thai_codeswitch_asr.comparison import render_comparison
 from thai_codeswitch_asr.results import Run
 from thai_codeswitch_asr.scoring import score_corpus
@@ -199,3 +200,73 @@ class TestRunDetails:
         report = render_comparison(runs)
         assert "> **Note:** only part of the dataset was evaluated in: quick." in report
         assert "- **Limit:** first 3 utterances only" in report
+
+
+class TestConfidenceIntervals:
+    def test_intervals_of_every_run(self, report: str) -> None:
+        text = section(report, "## Confidence intervals")
+        assert (
+            "95% bootstrap intervals from 1000 draws of utterances with replacement (seed 0)"
+            in (text)
+        )
+        assert "| Run | MER | MER 95% interval | Term recall | Term recall 95% interval |" in text
+        assert text.count("| good | ") == 1
+        assert text.count("| bad | ") == 1
+        assert "% to " in text
+
+    def test_paired_comparison_against_the_best_run(self, report: str) -> None:
+        text = section(report, "## Paired comparison")
+        assert "Each run against good, the run with the lowest MER" in text
+        assert (
+            "| Run | MER minus good (points) | 95% interval | Draws where good is lower |" in text
+        )
+        row = next(line for line in text.splitlines() if line.startswith("| bad | "))
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        assert cells[1].startswith("+")
+        assert " to " in cells[2]
+        assert cells[3].endswith("%")
+        assert "| good | " not in text
+
+    def test_the_seed_makes_reports_repeatable(self) -> None:
+        runs = [make_run("good", GOOD), make_run("bad", BAD)]
+        assert render_comparison(runs, resamples=50, seed=3) == render_comparison(
+            runs, resamples=50, seed=3
+        )
+        assert "from 50 draws" in render_comparison(runs, resamples=50, seed=3)
+        assert "(seed 3)" in render_comparison(runs, resamples=50, seed=3)
+
+    def test_zero_resamples_leave_the_intervals_out(self) -> None:
+        report = render_comparison([make_run("good", GOOD), make_run("bad", BAD)], resamples=0)
+        assert "## Confidence intervals" not in report
+        assert "## Paired comparison" not in report
+        assert "## MER by English density" in report
+
+    def test_rejects_negative_resamples(self) -> None:
+        with pytest.raises(ValueError, match="resamples must not be negative, got -1"):
+            render_comparison([make_run("good", GOOD)], resamples=-1)
+
+    def test_a_single_run_has_no_paired_comparison(self) -> None:
+        report = render_comparison([make_run("good", GOOD)])
+        assert "## Confidence intervals" in report
+        assert "## Paired comparison" not in report
+
+    def test_runs_on_other_utterances_have_no_paired_comparison(self) -> None:
+        other = [("x1", "ไป deploy"), ("x2", "ประชุม"), ("x3", "review")]
+        runs = [
+            make_run("a", GOOD),
+            make_run("b", ["ไป deploy", "ประชุม", "review"], references=other),
+        ]
+        report = render_comparison(runs)
+        assert "## Confidence intervals" in report
+        assert "## Paired comparison" not in report
+
+    def test_runs_without_a_rate(self) -> None:
+        runs = [make_run(name, [""], references=[("u1", "")]) for name in ("a", "b")]
+        report = render_comparison(runs)
+        assert "| a | n/a | n/a | n/a | n/a |" in section(report, "## Confidence intervals")
+        assert "No run has an MER to compare." in section(report, "## Paired comparison")
+
+    def test_a_comparison_without_usable_draws(self, monkeypatch: pytest.MonkeyPatch) -> None:
+        monkeypatch.setattr(comparison, "paired_difference", lambda *args, **kwargs: None)
+        report = render_comparison([make_run("good", GOOD), make_run("bad", BAD)])
+        assert "| bad | n/a | n/a | n/a |" in section(report, "## Paired comparison")
