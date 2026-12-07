@@ -219,6 +219,15 @@ def build_parser() -> argparse.ArgumentParser:
     report.add_argument(
         "--seed", type=int, default=0, help="seed of the bootstrap draws (default: 0)"
     )
+    report.add_argument(
+        "--resample-by",
+        choices=("speaker", "utterance"),
+        default="speaker",
+        help=(
+            "draw whole speakers, or single utterances, in the bootstrap; speakers need "
+            "results files from evaluate (default: speaker)"
+        ),
+    )
     report.set_defaults(handler=_run_report)
 
     synthesize = commands.add_parser(
@@ -449,7 +458,13 @@ def _run_report(args: argparse.Namespace) -> int:
     if args.resamples < 0:
         raise InputError("--resamples must not be negative")
     runs = [load_run(path) for path in args.results]
-    text = render_comparison(runs, top=args.top, resamples=args.resamples, seed=args.seed)
+    text = render_comparison(
+        runs,
+        top=args.top,
+        resamples=args.resamples,
+        seed=args.seed,
+        by_speaker=args.resample_by == "speaker",
+    )
     if args.output is None:
         sys.stdout.write(text)
         return 0
