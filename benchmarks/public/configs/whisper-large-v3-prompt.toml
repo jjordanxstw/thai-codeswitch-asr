@@ -1,0 +1,17 @@
+# Extra run: configs/baselines/whisper-large-v3.toml with a prompt, a Thai sentence
+# that writes English terms in Latin script, to see whether showing the
+# model that style keeps more English words in English. The prompt is
+# generic: it is not taken from either test set. On CUDA in float16, batch 4.
+name = "whisper-large-v3-prompt"
+batch_size = 4
+seed = 0
+
+[backend]
+type = "whisper"
+model = "openai/whisper-large-v3"
+revision = "06f233fe06e710322aca913c1bc4249a0d71fce1"
+language = "th"
+num_beams = 1
+device = "cuda"
+dtype = "float16"
+prompt = "วันนี้เรามาคุยเรื่อง technology กับ business กันครับ ทั้ง AI, startup แล้วก็ digital marketing"

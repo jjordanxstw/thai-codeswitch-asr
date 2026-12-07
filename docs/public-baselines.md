@@ -68,6 +68,11 @@ hour of audio in 47 seconds.
   some clips to English only moves the English kept from 0.9% to 2.5%.
   Code-switching inside a sentence needs a model that switches inside a
   sentence, which is what the project's fine-tuning is for.
+- **A prompt keeps more English terms in real speech**
+  ([below](#a-prompt-with-english-terms)). Given a Thai sentence that writes
+  English terms in Latin script, Whisper large-v3 keeps 72.6% of the English
+  words on TVSpeech instead of 58.2%, but five clips fall into a repetition
+  loop, and on CS-FLEURS it drops more words than it gains.
 - **Errors climb with the share of English.** On CS-FLEURS, MER rises from
   11-25% on Thai-only sentences to 60-250% when more than half of the words
   are English; above 100%, a model writes more errors than the reference
@@ -165,6 +170,37 @@ large-v3 detect the language of each clip instead:
 One language per clip is the wrong unit for code-switched speech: the
 models need to switch inside a sentence, not choose a language for it.
 
+## A prompt with English terms
+
+Whisper can be given a prompt: text it reads as the preceding transcript of
+every clip, without writing it out. The extra config
+`benchmarks/public/configs/whisper-large-v3-prompt.toml` gives Whisper
+large-v3 one generic Thai sentence with English terms in Latin script,
+written for this test and taken from neither test set:
+"วันนี้เรามาคุยเรื่อง technology กับ business กันครับ ทั้ง AI, startup แล้วก็
+digital marketing".
+
+| Decoding | TVSpeech MER (%) | TVSpeech English kept (%) | CS-FLEURS MER (%) | CS-FLEURS English kept (%) |
+|---|---|---|---|---|
+| No prompt | 17.4 (14.7-19.4) | 58.2 (47.0-68.8) | 23.7 (21.9-25.7) | 0.9 (0.2-1.7) |
+| Prompt | 20.0 (17.1-23.4) | 72.6 (63.2-78.9) | 42.1 (34.7-51.4) | 4.1 (2.7-5.5) |
+
+- On TVSpeech, the prompt keeps 14.4 more points of the English words in
+  English (+7.0 to +20.3, paired draws of videos). MER rises by 2.6 points
+  (+0.4 to +6.2), nearly all of it from 5 clips where decoding falls into a
+  loop and repeats one syllable hundreds of times (1 clip without the
+  prompt). Leaving those 6 clips out, MER stays the same (16.9% and 17.1%)
+  and English kept rises from 58.1% to 74.0%.
+- On CS-FLEURS, the prompt hurts: MER rises by 18.5 points (+11.2 to
+  +27.5), mostly from left-out words (6,349 deletions against 3,186), while
+  only 4 clips loop. English kept rises from 0.9% to 4.1%.
+
+A prompt is a cheap way to keep English terms in Latin script in real
+speech, if decoding is kept out of loops (for example with a limit on
+repeated n-grams), but it does not fix English phrases inside Thai
+sentences. The same run of Pathumma Whisper large-v3
+(`pathumma-whisper-th-large-v3-prompt.toml`) has not been measured yet.
+
 ## How these were measured
 
 - Every number comes from `thai-codeswitch-asr evaluate` on GPU copies of
@@ -184,6 +220,7 @@ models need to switch inside a sentence, not choose a language for it.
   each utterance's speaker. For the intervals, the speaker IDs were added
   from the prepared manifests by utterance ID; a new run of
   `benchmarks/public/run.sh` writes them itself.
+- The prompt runs were made on 2026-12-08 with the same setup.
 - Machine: Intel Core i5-12500H laptop, NVIDIA RTX 3060 Laptop GPU (6 GB),
   Windows 11, PyTorch 2.15 with CUDA 13.2, transformers 5.26.
   2026-12-06 and 2026-12-07; the last three runs (Pathumma on CS-FLEURS

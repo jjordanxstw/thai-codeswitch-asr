@@ -61,6 +61,7 @@ The `whisper` backend accepts:
 | `device` | `"cpu"` | `cpu`, `cuda`, `cuda:N`, `mps`, or `auto` (the first available) |
 | `dtype` | `"float32"` | `float32`, `float16` or `bfloat16` |
 | `adapter` | none | Folder of a LoRA adapter trained on `model` (needs the `train` extra); see [training.md](training.md) |
+| `prompt` | none | Text the model reads as the preceding transcript of every clip, without writing it out; a Thai sentence with English terms in Latin script shows the model that style |
 
 ### Baselines
 

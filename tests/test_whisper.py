@@ -51,6 +51,28 @@ class FakeProcessor:
         assert skip_special_tokens
         return token_ids
 
+    def get_prompt_ids(self, text: str, *, return_tensors: str) -> "FakePromptIds":
+        assert return_tensors == "pt"
+        return FakePromptIds(text)
+
+
+class FakePromptIds:
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.device: str | None = None
+
+    def to(self, device: str) -> "FakePromptIds":
+        self.device = device
+        return self
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, FakePromptIds) and (self.text, self.device) == (
+            other.text,
+            other.device,
+        )
+
+    __hash__ = None  # type: ignore[assignment]
+
 
 class FakeModel:
     def __init__(self, state: types.SimpleNamespace) -> None:
@@ -168,6 +190,12 @@ class TestWhisperOptions:
             dtype="bfloat16",
         )
 
+    def test_prompt_is_optional_but_not_empty(self) -> None:
+        assert WhisperOptions.from_mapping(table()).prompt is None
+        assert WhisperOptions.from_mapping(table(prompt="deploy ก่อน")).prompt == "deploy ก่อน"
+        with pytest.raises(ConfigError, match="'prompt' must be a non-empty string"):
+            WhisperOptions.from_mapping(table(prompt="  "))
+
     def test_auto_language_means_detection(self) -> None:
         assert WhisperOptions.from_mapping(table(language="auto")).language is None
 
@@ -236,6 +264,7 @@ class TestLoading:
                 "do_sample": False,
                 "max_new_tokens": 64,
                 "max_short_form_seconds": 30,
+                "prompt": None,
             },
             "device": "cpu",
             "dtype": "float32",
@@ -429,6 +458,14 @@ class TestTranscribe:
         assert fake.generate_calls == [
             {"task": "transcribe", "num_beams": 4, "do_sample": False, "max_new_tokens": 32}
         ]
+
+    def test_prompt_conditions_every_batch(self, fake: types.SimpleNamespace) -> None:
+        prompt = "วันนี้คุยเรื่อง AI และ startup"
+        backend = WhisperBackend.from_options(table(prompt=prompt))
+        backend.transcribe([clip(LONG), clip(10)])
+        expected = FakePromptIds(prompt).to("cpu")
+        assert [call["prompt_ids"] for call in fake.generate_calls] == [expected, expected]
+        assert backend.describe()["decoding"]["prompt"] == prompt
 
     def test_rejects_other_sampling_rates(self, fake: types.SimpleNamespace) -> None:
         backend = WhisperBackend.from_options(table())
