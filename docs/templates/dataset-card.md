@@ -4,7 +4,7 @@
 # comment lines. Numbers come from `thai-codeswitch-asr validate-dataset`;
 # never estimate them.
 pretty_name: "[DATASET NAME]"
-license: "[LICENSE, e.g. cc-by-4.0]"
+license: "cc-by-4.0"
 language:
   - th
   - en
@@ -65,7 +65,7 @@ defined in the project's
 
 ## Collection
 
-- **Speakers:** `[N]` adult volunteers aged `[MINIMUM AGE]` or older, recorded
+- **Speakers:** `[N]` adult volunteers aged 20 or older, recorded
   between `[DATES]`. Age ranges, genders and regions: `[SUMMARY]`.
 - **Read speech:** prompt sentences written for the project and screened for
   personal information with `thai-codeswitch-asr check-prompts`.
@@ -95,8 +95,8 @@ removed, contact `[EMAIL]` with your speaker ID.
 
 ## License
 
-`[LICENSE]`. Synthetic clips, if any, also follow the license of the TTS
-model that produced them.
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Synthetic clips,
+if any, also follow the license of the TTS model that produced them.
 
 ## Changes
 

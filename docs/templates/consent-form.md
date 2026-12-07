@@ -7,15 +7,13 @@
 > the speaker a copy, and keep the signed original privately, linked only to
 > the speaker's random ID. Never put it in the dataset or in git.
 >
-> **Decisions needed before use:**
+> **Decided** ([ADR 0013](../adr/0013-adult-speakers-cc-by-and-the-maintainer-as-data-controller.md)):
+> speakers are 20 or older, recordings are published under CC BY 4.0, and
+> the project maintainer, as an individual, is the data controller.
 >
-> - **Minimum age.** Under Thai law a person becomes an adult at 20, and the
->   PDPA requires a guardian's consent for minors. The policy currently says
->   18. Either set the minimum age to 20, or add guardian consent for
->   speakers aged 18 and 19.
-> - **License** of the published recordings (the policy plans CC BY 4.0).
-> - **Data controller** name and contact details, and the retention period
->   of the private raw recordings.
+> **Still to fill in before use:** the controller's name and contact
+> details (on the printed form only, never in git), the retention period of
+> the private raw recordings, and the form version.
 
 ---
 
@@ -31,7 +29,7 @@ speech recognition for the way people speak at work.
 
 | | |
 |---|---|
-| Data controller / ผู้ควบคุมข้อมูลส่วนบุคคล | `[NAME]` |
+| Data controller / ผู้ควบคุมข้อมูลส่วนบุคคล | `[NAME]`, project maintainer, as an individual / ผู้ดูแลโครงการ ในนามบุคคล |
 | Contact / ช่องทางติดต่อ | `[EMAIL]` |
 | Speaker ID / รหัสผู้พูด | `[spk_xxxx]` (random / สุ่ม) |
 
@@ -76,8 +74,9 @@ research results based on it.
 
 - After a review that removes any personal information, your recordings and
   their transcripts will be **published openly on the internet** under the
-  `[LICENSE, e.g. CC BY 4.0]` license. Anyone, anywhere, may download, copy
-  and use them, including for commercial purposes, as that license allows.
+  Creative Commons Attribution 4.0 (CC BY 4.0) license. Anyone, anywhere,
+  may download, copy and use them, including for commercial purposes, as
+  that license allows.
 - The data is stored on the Hugging Face Hub, whose servers may be outside
   Thailand. Until the review is finished, the recordings stay in a private
   repository that only the project team can access.
@@ -88,7 +87,7 @@ research results based on it.
 
 - หลังจากตรวจสอบและลบข้อมูลส่วนบุคคลออกแล้ว เสียงและข้อความถอดเสียงของท่าน
   จะถูก **เผยแพร่เป็นสาธารณะทางอินเทอร์เน็ต** ภายใต้สัญญาอนุญาต
-  `[สัญญาอนุญาต เช่น CC BY 4.0]` บุคคลใดก็ตามสามารถดาวน์โหลด
+  ครีเอทีฟคอมมอนส์แบบแสดงที่มา 4.0 (CC BY 4.0) บุคคลใดก็ตามสามารถดาวน์โหลด
   คัดลอก และนำไปใช้ได้ รวมถึงเพื่อการค้า ตามที่สัญญาอนุญาตกำหนด
 - ข้อมูลจัดเก็บบน Hugging Face Hub ซึ่งเครื่องแม่ข่ายอาจตั้งอยู่นอกประเทศไทย
   ระหว่างการตรวจสอบ ข้อมูลเสียงจะอยู่ในพื้นที่ส่วนตัว
@@ -121,8 +120,8 @@ complain to the Personal Data Protection Committee (PDPC).
 
 Tick each box you agree to. / โปรดทำเครื่องหมายในช่องที่ท่านยินยอม
 
-- [ ] I am at least `[MINIMUM AGE]` years old. /
-      ข้าพเจ้ามีอายุ `[อายุขั้นต่ำ]` ปีบริบูรณ์ขึ้นไป
+- [ ] I am at least 20 years old. /
+      ข้าพเจ้ามีอายุ 20 ปีบริบูรณ์ขึ้นไป
 - [ ] I have read and understood this form, and my questions have been
       answered. / ข้าพเจ้าได้อ่านและเข้าใจเอกสารนี้แล้ว
       และได้รับคำตอบสำหรับข้อสงสัยครบถ้วน

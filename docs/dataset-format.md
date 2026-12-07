@@ -49,7 +49,7 @@ Any other field is an error, so a misspelled field name is caught.
 | Field | Required | Rule |
 |---|---|---|
 | `speaker_id` | yes | Same format as in the manifest; unique |
-| `age_range` | no | `18-24`, `25-34`, `35-44`, `45-54`, `55-64` or `65+` (adults only) |
+| `age_range` | no | `20-24`, `25-34`, `35-44`, `45-54`, `55-64` or `65+` (speakers are 20 or older) |
 | `gender` | no | Self-described text; leave out if not given |
 | `region` | no | Region or accent, for example `Bangkok` or `Northern` |
 | `device` | no | Recording device, for example `phone` |

@@ -132,6 +132,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   kept out of the test split.
 - [ADR 0002](docs/adr/0002-mixed-error-rate-as-primary-metric.md) (mixed
   error rate as the primary metric) is accepted.
+- Speakers must be 20 or older, the age of adulthood in Thai law: the
+  youngest speaker age range is now `20-24` instead of `18-24`. The
+  dataset is published under CC BY 4.0 and the maintainer is the data
+  controller ([ADR 0013](docs/adr/0013-adult-speakers-cc-by-and-the-maintainer-as-data-controller.md));
+  the data policy, consent form and dataset card say so.
 
 ### Fixed
 

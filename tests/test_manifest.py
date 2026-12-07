@@ -163,6 +163,12 @@ class TestParseSpeaker:
         assert problems == []
         assert speaker == Speaker(**record)
 
+    def test_youngest_age_range_starts_at_20(self) -> None:
+        speaker, problems = parse_speaker({"speaker_id": "spk_7f3a", "age_range": "20-24"})
+        assert problems == []
+        assert speaker is not None
+        assert speaker.age_range == "20-24"
+
     def test_only_the_id_is_required(self) -> None:
         assert parse_speaker({"speaker_id": "spk_7f3a"}) == (Speaker("spk_7f3a"), [])
 
@@ -171,6 +177,9 @@ class TestParseSpeaker:
         [
             pytest.param({}, "'speaker_id' must", id="missing-id"),
             pytest.param({"speaker_id": "spk_7f3a", "age_range": "15-17"}, "age_range", id="minor"),
+            pytest.param(
+                {"speaker_id": "spk_7f3a", "age_range": "18-24"}, "age_range", id="under-20"
+            ),
             pytest.param({"speaker_id": "spk_7f3a", "gender": 1}, "'gender'", id="gender-type"),
             pytest.param({"speaker_id": "spk_7f3a", "name": "x"}, "unknown field", id="name"),
         ],
