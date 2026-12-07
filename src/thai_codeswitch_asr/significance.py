@@ -18,9 +18,12 @@ Rates are corpus rates, as everywhere else: total edits divided by total
 reference length within each draw (see ``docs/metrics.md``). Draws are made
 with a seeded generator, so the same inputs always give the same intervals.
 
-Utterances are drawn one by one, as if they were independent. Utterances
-from the same speaker or recording are not, so the intervals are a lower
-bound on the real uncertainty (``docs/evaluation.md``).
+Utterances of the same speaker or recording are not independent: a model
+that struggles with one voice struggles with all of its utterances. With
+``groups`` (a speaker ID per utterance), whole speakers are drawn instead,
+each with all of its utterances, so the intervals include that dependence
+(ADR 0014). Without it, utterances are drawn one by one, which gives a
+lower bound on the real uncertainty (``docs/evaluation.md``).
 """
 
 from __future__ import annotations
@@ -97,10 +100,30 @@ def _counts(scores: Sequence[UtteranceScore], ratio: Ratio) -> tuple[list[int], 
     return [top for top, _ in pairs], [bottom for _, bottom in pairs]
 
 
-def _draws(size: int, resamples: int, seed: int) -> list[list[int]]:
+def _draws(
+    size: int, resamples: int, seed: int, groups: Sequence[str] | None = None
+) -> list[list[int]]:
+    """Return ``resamples`` draws of utterance indices, with replacement.
+
+    Without ``groups``, each draw picks ``size`` utterances. With ``groups``,
+    it picks as many groups as there are, and takes every utterance of each
+    group it picks. When every utterance is its own group, both give the
+    same draws.
+    """
     generator = random.Random(seed)
-    population = range(size)
-    return [generator.choices(population, k=size) for _ in range(resamples)]
+    if groups is None:
+        population = range(size)
+        return [generator.choices(population, k=size) for _ in range(resamples)]
+    if len(groups) != size:
+        raise ValueError(f"need one group per utterance: {len(groups)} groups, {size} utterances")
+    members: dict[str, list[int]] = {}
+    for index, group in enumerate(groups):
+        members.setdefault(group, []).append(index)
+    clusters = list(members.values())
+    return [
+        [index for cluster in generator.choices(clusters, k=len(clusters)) for index in cluster]
+        for _ in range(resamples)
+    ]
 
 
 def _percentiles(values: list[float], confidence: float) -> Interval:
@@ -120,14 +143,17 @@ def interval(
     resamples: int = DEFAULT_RESAMPLES,
     confidence: float = DEFAULT_CONFIDENCE,
     seed: int = 0,
+    groups: Sequence[str] | None = None,
 ) -> Interval | None:
     """Return a bootstrap confidence interval for a corpus rate.
 
     ``ratio`` picks the rate: :func:`mer_ratio` (the default) or
-    :func:`term_recall_ratio`. Draws whose denominator is zero, which have
-    no rate, are left out. Returns ``None`` when the whole test set has no
-    rate, and raises :class:`ValueError` for fewer than one draw or a
-    confidence outside (0, 1).
+    :func:`term_recall_ratio`. ``groups`` gives each utterance's speaker
+    (or recording); whole groups are then drawn. Draws whose denominator is
+    zero, which have no rate, are left out. Returns ``None`` when the whole
+    test set has no rate, and raises :class:`ValueError` for fewer than one
+    draw, a confidence outside (0, 1), or a number of groups that differs
+    from the number of utterances.
 
     >>> from thai_codeswitch_asr.metrics import score_utterance
     >>> same = [score_utterance("ไป deploy", "ไป deploy")] * 5
@@ -139,7 +165,7 @@ def interval(
     if sum(bottoms) == 0:
         return None
     rates = []
-    for draw in _draws(len(scores), resamples, seed):
+    for draw in _draws(len(scores), resamples, seed, groups):
         bottom = sum(bottoms[i] for i in draw)
         if bottom:
             rates.append(sum(tops[i] for i in draw) / bottom)
@@ -156,11 +182,13 @@ def paired_difference(
     resamples: int = DEFAULT_RESAMPLES,
     confidence: float = DEFAULT_CONFIDENCE,
     seed: int = 0,
+    groups: Sequence[str] | None = None,
 ) -> PairedDifference | None:
     """Compare the corpus rates of two runs on the same utterances.
 
     ``scores`` and ``others`` must score the same utterances in the same
-    order. Every draw picks the same utterances from both. Returns ``None``
+    order. Every draw picks the same utterances from both; with ``groups``,
+    the same whole groups, as in :func:`interval`. Returns ``None``
     when the test set has no rate, and raises :class:`ValueError` when the
     two runs have different numbers of utterances, or for the reasons
     :func:`interval` does.
@@ -183,7 +211,7 @@ def paired_difference(
         return None
     differences = []
     lower = 0.0
-    for draw in _draws(len(scores), resamples, seed):
+    for draw in _draws(len(scores), resamples, seed, groups):
         bottom = sum(bottoms[i] for i in draw)
         other_bottom = sum(other_bottoms[i] for i in draw)
         if not (bottom and other_bottom):
