@@ -9,9 +9,11 @@ It must be followed before any audio is recorded.
 - The consent form explains the purpose of the project, that the dataset will
   be **published openly**, the license it will be released under, and how to
   withdraw.
-- Only adults (18 or older) are recorded. Thai law sets adulthood at 20,
-  so this must become 20, or speakers aged 18 and 19 need a guardian's
-  consent (open decision, see the consent form template).
+- Only speakers aged 20 or older are recorded: the age of adulthood in
+  Thai law, so no guardian's consent is needed
+  ([ADR 0013](adr/0013-adult-speakers-cc-by-and-the-maintainer-as-data-controller.md)).
+- The project maintainer, as an individual, is the data controller under
+  the PDPA. Their contact details are on every consent form.
 - Voice recordings of identifiable people are personal data under Thailand's
   Personal Data Protection Act (PDPA). The consent form and storage practices
   follow its requirements.
@@ -80,5 +82,7 @@ removed from the next dataset version, and the dataset card notes the change.
 
 ## License
 
-Planned: audio and transcripts under CC BY 4.0. The final choice is written
-into the consent form before the first recording.
+Audio and transcripts are published under CC BY 4.0, which allows any use,
+commercial use included, with attribution
+([ADR 0013](adr/0013-adult-speakers-cc-by-and-the-maintainer-as-data-controller.md)).
+The consent form says so before the speaker agrees.
