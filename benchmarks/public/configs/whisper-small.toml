@@ -1,0 +1,15 @@
+# Baseline: OpenAI Whisper small (244M parameters), multilingual.
+# GPU copy of configs/baselines/whisper-small.toml, for benchmarks/public:
+# CUDA, float16 and batch 16 to fit a 6 GB GPU. The rest is the baseline's.
+name = "whisper-small"
+batch_size = 16
+seed = 0
+
+[backend]
+type = "whisper"
+model = "openai/whisper-small"
+revision = "973afd24965f72e36ca33b3055d56a652f456b4d"
+language = "th"
+num_beams = 1
+device = "cuda"
+dtype = "float16"

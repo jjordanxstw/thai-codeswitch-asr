@@ -1,0 +1,15 @@
+# Baseline: Whisper large-v3 fine-tuned on Thai by biodatlab.
+# GPU copy of configs/baselines/whisper-th-large-v3-combined.toml, for benchmarks/public:
+# CUDA, float16 and batch 4 to fit a 6 GB GPU. The rest is the baseline's.
+name = "whisper-th-large-v3-combined"
+batch_size = 4
+seed = 0
+
+[backend]
+type = "whisper"
+model = "biodatlab/whisper-th-large-v3-combined"
+revision = "ba7197f618400e41b4826c18b2f48e0bc45ed3ca"
+language = "th"
+num_beams = 1
+device = "cuda"
+dtype = "float16"

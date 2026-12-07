@@ -1,0 +1,15 @@
+# Baseline: OpenAI Whisper large-v3 (1.55B parameters), multilingual.
+# GPU copy of configs/baselines/whisper-large-v3.toml, for benchmarks/public:
+# CUDA, float16 and batch 4 to fit a 6 GB GPU. The rest is the baseline's.
+name = "whisper-large-v3"
+batch_size = 4
+seed = 0
+
+[backend]
+type = "whisper"
+model = "openai/whisper-large-v3"
+revision = "06f233fe06e710322aca913c1bc4249a0d71fce1"
+language = "th"
+num_beams = 1
+device = "cuda"
+dtype = "float16"

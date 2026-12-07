@@ -1,0 +1,15 @@
+# Baseline: Whisper medium fine-tuned on Thai by biodatlab.
+# GPU copy of configs/baselines/whisper-th-medium-combined.toml, for benchmarks/public:
+# CUDA, float16 and batch 16 to fit a 6 GB GPU. The rest is the baseline's.
+name = "whisper-th-medium-combined"
+batch_size = 16
+seed = 0
+
+[backend]
+type = "whisper"
+model = "biodatlab/whisper-th-medium-combined"
+revision = "eebf84255cc7f242a504f64ec09ec33d32903fe1"
+language = "th"
+num_beams = 1
+device = "cuda"
+dtype = "float16"

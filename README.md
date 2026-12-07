@@ -14,8 +14,10 @@ one, and publishes the data and the model.
 > tooling (including synthetic training speech) is ready and recording has
 > not started yet. The benchmark harness (Phase 3), the LoRA fine-tuning
 > pipeline (Phase 4) and the release templates and integration example
-> (Phase 5) are ready. No results or models are published until the
-> evaluation set exists.
+> (Phase 5) are ready. Until the evaluation set exists, the baselines are
+> measured on two public Thai-English test sets
+> ([docs/public-baselines.md](docs/public-baselines.md)); no model is
+> published yet.
 
 ## Why
 
@@ -165,6 +167,9 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
   - [x] Results table and error analysis across runs (`report` command)
   - [x] Opt-in smoke tests and CI workflow with a tiny Whisper model on
         generated audio
+  - [x] Baselines on two public test sets, TVSpeech and CS-FLEURS, with
+        95% bootstrap intervals ([docs/public-baselines.md](docs/public-baselines.md),
+        [benchmarks/public/](benchmarks/public/))
   - [ ] Run the baselines on the first evaluation set release and publish
         the results table (needs Phase 2)
 - [ ] **Phase 4 - Fine-tuning:** LoRA fine-tuning, ablations on data mix and

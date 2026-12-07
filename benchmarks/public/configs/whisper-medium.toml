@@ -1,0 +1,15 @@
+# Baseline: OpenAI Whisper medium (769M parameters), multilingual.
+# GPU copy of configs/baselines/whisper-medium.toml, for benchmarks/public:
+# CUDA, float16 and batch 16 to fit a 6 GB GPU. The rest is the baseline's.
+name = "whisper-medium"
+batch_size = 16
+seed = 0
+
+[backend]
+type = "whisper"
+model = "openai/whisper-medium"
+revision = "abdf7c39ab9d0397620ccaea8974cc764cd0953e"
+language = "th"
+num_beams = 1
+device = "cuda"
+dtype = "float16"

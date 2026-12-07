@@ -1,0 +1,15 @@
+# Extra run: configs/baselines/whisper-large-v3.toml with language detection
+# (language = "auto") instead of the Thai language token, to measure what
+# the token costs on English words. On CUDA in float16, batch 4.
+name = "whisper-large-v3-auto"
+batch_size = 4
+seed = 0
+
+[backend]
+type = "whisper"
+model = "openai/whisper-large-v3"
+revision = "06f233fe06e710322aca913c1bc4249a0d71fce1"
+language = "auto"
+num_beams = 1
+device = "cuda"
+dtype = "float16"
