@@ -120,6 +120,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   the same draws of utterances; `--resamples` and `--seed` control the
   draws, and the `significance` module computes them
   ([ADR 0012](docs/adr/0012-bootstrap-confidence-intervals.md)).
+- Baselines on two public Thai-English test sets, TVSpeech (real speech) and
+  CS-FLEURS (synthetic), with the scripts that reproduce them
+  (`benchmarks/public/`: data preparation, GPU copies of the baseline
+  configs, a run script and a summary script) and the results with 95%
+  bootstrap intervals in `docs/public-baselines.md`.
 
 ### Changed
 
