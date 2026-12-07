@@ -126,6 +126,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   configs, a run script and a summary script) and the results with 95%
   bootstrap intervals in `docs/public-baselines.md`.
 
+- The Whisper backend takes a `prompt` option: text it conditions every
+  clip on, as the preceding transcript. Two extra public benchmark configs
+  try a Thai sentence with English terms in Latin script on Whisper
+  large-v3 and Pathumma Whisper large-v3.
+
 ### Changed
 
 - `report` draws whole speakers in its bootstrap intervals, using the
