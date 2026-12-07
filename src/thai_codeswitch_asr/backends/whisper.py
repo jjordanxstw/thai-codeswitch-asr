@@ -19,10 +19,15 @@ Option                    Default      Meaning
 ``device``                ``"cpu"``    ``cpu``, ``cuda``, ``cuda:N``, ``mps`` or ``auto``
 ``dtype``                 ``float32``  ``float32``, ``float16`` or ``bfloat16``
 ``adapter``               none         Folder of a LoRA adapter trained on ``model``
+``prompt``                none         Text Whisper reads as the preceding transcript
 ========================  ===========  ==========================================
 
 An adapter is merged into the model after loading, so decoding is as fast
 as without it. Loading one needs the ``train`` extra (PEFT).
+
+A prompt conditions every clip on the same text, as if it had just been
+said, without adding it to the transcript. A prompt that writes English
+terms in Latin script inside Thai sentences shows the model that style.
 
 Decoding never samples, so results do not depend on the seed. Clips up to
 30 seconds are decoded in batches. Longer clips are decoded one at a time
@@ -71,6 +76,8 @@ class WhisperOptions:
     dtype: str = "float32"
     adapter: str | None = None
     """Folder of a LoRA adapter to merge into the model, relative to the working folder."""
+    prompt: str | None = None
+    """Text to condition every clip on, as the preceding transcript."""
 
     @classmethod
     def from_mapping(cls, table: Mapping[str, Any]) -> WhisperOptions:
@@ -95,6 +102,7 @@ class WhisperOptions:
             raise ConfigError("[backend]: 'device' must be cpu, cuda, cuda:N, mps or auto")
         dtype = options.choice("dtype", DTYPES, default="float32")
         adapter = options.optional_string("adapter")
+        prompt = options.optional_string("prompt")
         options.finish()
         return cls(
             model=model,
@@ -105,6 +113,7 @@ class WhisperOptions:
             device=device,
             dtype=dtype,
             adapter=adapter,
+            prompt=prompt,
         )
 
 
@@ -208,6 +217,13 @@ class WhisperBackend:
         self._resolved_revision = _resolve_revision(options.model, options.revision)
         self._packages = {"torch": torch.__version__, "transformers": transformers.__version__}
         self._threads: int = torch.get_num_threads()
+        self._prompt_ids = (
+            None
+            if options.prompt is None
+            else self._processor.get_prompt_ids(options.prompt, return_tensors="pt").to(
+                self._device
+            )
+        )
 
     @classmethod
     def from_options(cls, table: Mapping[str, Any], *, seed: int = 0) -> WhisperBackend:
@@ -230,6 +246,7 @@ class WhisperBackend:
                 "do_sample": False,
                 "max_new_tokens": options.max_new_tokens,
                 "max_short_form_seconds": MAX_SHORT_FORM_SECONDS,
+                "prompt": options.prompt,
             },
             "device": self._device,
             "dtype": options.dtype,
@@ -275,6 +292,8 @@ class WhisperBackend:
             generate["language"] = options.language
         if options.max_new_tokens is not None:
             generate["max_new_tokens"] = options.max_new_tokens
+        if self._prompt_ids is not None:
+            generate["prompt_ids"] = self._prompt_ids
         if long_form:
             generate["return_timestamps"] = True
         with self._torch.inference_mode():
