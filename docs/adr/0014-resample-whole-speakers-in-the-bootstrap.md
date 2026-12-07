@@ -54,4 +54,6 @@ utterances each.
 - Results files written before this change have no speakers; their reports
   fall back to utterance draws and say so.
 - With very few speakers (fewer than about 10), percentile intervals are
-  rough; the report shows the speaker count so readers can judge.
+  rough; the report shows the speaker count so readers can judge. A run
+  with a single speaker, such as a synthetic set with one voice, has
+  nothing to draw from and falls back to utterance draws.

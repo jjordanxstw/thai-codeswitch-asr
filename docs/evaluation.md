@@ -202,8 +202,8 @@ sample of speakers like these
   zero, the gap is unlikely to come from the choice of speakers alone;
 - speakers come from the `speaker_id` that `evaluate` writes for every
   utterance. Results files without it (from `score`, or from an older
-  `evaluate`) fall back to drawing utterances one by one, and the report
-  says so: those intervals are a lower bound on the uncertainty.
+  `evaluate`), and runs with a single speaker, fall back to drawing
+  utterances one by one, and the report says so: those intervals are a lower bound on the uncertainty.
   `--resample-by utterance` draws utterances on purpose, for comparison.
 
 ### Error analysis
