@@ -502,6 +502,23 @@ class TestReport:
         assert "from 50 draws of utterances with replacement (seed 3)" in output
         assert "## Paired comparison" in output
 
+    def test_resamples_utterances_when_asked(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        paths = self.results_files(tmp_path)
+        capsys.readouterr()
+        assert main(["report", *map(str, paths), "--resample-by", "utterance"]) == 0
+        output = capsys.readouterr().out
+        assert "(seed 0). Utterances are drawn one by one" in output
+
+    def test_score_results_have_no_speakers_to_draw(
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    ) -> None:
+        paths = self.results_files(tmp_path)
+        capsys.readouterr()
+        assert main(["report", *map(str, paths)]) == 0
+        assert "Some results files give no speaker" in capsys.readouterr().out
+
     def test_zero_resamples_leave_the_intervals_out(
         self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
     ) -> None:

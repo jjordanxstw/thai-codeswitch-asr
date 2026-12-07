@@ -1,3 +1,4 @@
+import dataclasses
 from pathlib import Path
 from typing import Any
 
@@ -270,3 +271,62 @@ class TestConfidenceIntervals:
         monkeypatch.setattr(comparison, "paired_difference", lambda *args, **kwargs: None)
         report = render_comparison([make_run("good", GOOD), make_run("bad", BAD)])
         assert "| bad | n/a | n/a | n/a |" in section(report, "## Paired comparison")
+
+
+def with_speakers(run: Run, speakers: tuple[str, ...]) -> Run:
+    return dataclasses.replace(
+        run, speakers=dict(zip(run.corpus.utterances, speakers, strict=True))
+    )
+
+
+class TestSpeakerDraws:
+    SPEAKERS = ("spk_a", "spk_a", "spk_b")
+
+    def test_draws_speakers_when_every_run_gives_them(self) -> None:
+        runs = [
+            with_speakers(make_run("good", GOOD), self.SPEAKERS),
+            with_speakers(make_run("bad", BAD), self.SPEAKERS),
+        ]
+        report = render_comparison(runs)
+        intervals = section(report, "## Confidence intervals")
+        assert (
+            "95% bootstrap intervals from 1000 draws of speakers with replacement, each with "
+            "all of its utterances (2 speakers; seed 0)" in intervals
+        )
+        assert "on the same draws of speakers" in section(report, "## Paired comparison")
+
+    def test_draws_utterances_when_asked(self) -> None:
+        runs = [
+            with_speakers(make_run("good", GOOD), self.SPEAKERS),
+            with_speakers(make_run("bad", BAD), self.SPEAKERS),
+        ]
+        report = render_comparison(runs, by_speaker=False)
+        intervals = section(report, "## Confidence intervals")
+        assert "draws of utterances with replacement (seed 0). Utterances are drawn" in intervals
+        assert "on the same draws of utterances" in section(report, "## Paired comparison")
+
+    def test_draws_utterances_when_a_run_has_no_speakers(self) -> None:
+        runs = [with_speakers(make_run("good", GOOD), self.SPEAKERS), make_run("bad", BAD)]
+        intervals = section(render_comparison(runs), "## Confidence intervals")
+        assert "Some results files give no speaker for their utterances" in intervals
+
+    def test_speakers_can_change_the_intervals(self) -> None:
+        runs = [
+            with_speakers(make_run("good", GOOD), self.SPEAKERS),
+            with_speakers(make_run("bad", BAD), self.SPEAKERS),
+        ]
+        by_speaker = section(render_comparison(runs), "## Confidence intervals")
+        by_utterance = section(render_comparison(runs, by_speaker=False), "## Confidence intervals")
+        rows = [line for line in by_speaker.splitlines() if line.startswith("| bad |")]
+        other_rows = [line for line in by_utterance.splitlines() if line.startswith("| bad |")]
+        assert rows != other_rows
+
+    def test_draws_utterances_when_a_run_has_one_speaker(self) -> None:
+        one = ("spk_a", "spk_a", "spk_a")
+        runs = [
+            with_speakers(make_run("good", GOOD), one),
+            with_speakers(make_run("bad", BAD), one),
+        ]
+        intervals = section(render_comparison(runs), "## Confidence intervals")
+        assert "A run has a single speaker, so utterances are drawn one by one" in intervals
+        assert "% to " in intervals

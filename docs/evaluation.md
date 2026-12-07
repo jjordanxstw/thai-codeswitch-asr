@@ -132,7 +132,7 @@ the provenance of the run:
 | Key | Content |
 |---|---|
 | `overall`, `by_density_bucket` | Every count and rate, overall and per English-density bucket |
-| `utterances` | Per utterance: normalized reference and hypothesis, counts, missed terms, density |
+| `utterances` | Per utterance: normalized reference and hypothesis, counts, missed terms, density, and the speaker (`speaker_id`, used by the bootstrap of `report`) |
 | `metadata.run` | Run name, creation time (UTC), seed, batch size, `limit` |
 | `metadata.config` | Config path, its SHA-256, and the settings as read |
 | `metadata.git` | Commit of the code, and `dirty` if files differed from it (`null` outside a git checkout) |
@@ -186,20 +186,25 @@ report says so and shows utterance counts next to every rate. Runs with
 
 A test set is one sample of the speech a model could meet, so its rates
 are estimates. The intervals show how much they could change with another
-sample of utterances like these
-([ADR 0012](adr/0012-bootstrap-confidence-intervals.md)):
+sample of speakers like these
+([ADR 0012](adr/0012-bootstrap-confidence-intervals.md),
+[ADR 0014](adr/0014-resample-whole-speakers-in-the-bootstrap.md)):
 
-- each of the draws picks as many utterances as the test set has, with
-  replacement, and scores them as a corpus: total edits over total
-  reference length, as everywhere else. The interval holds the central 95%
-  of the draws' rates;
+- each of the draws picks as many speakers as the test set has, with
+  replacement, takes all of their utterances, and scores them as a corpus:
+  total edits over total reference length, as everywhere else. The
+  interval holds the central 95% of the draws' rates. Drawing whole
+  speakers matters because a model that struggles with one voice struggles
+  with all of its utterances;
 - the paired comparison scores two runs on the same draws. The difference
   of their MER is in percentage points: `+3.10` means three point one
   points more errors than the best run. When its interval does not include
-  zero, the gap is unlikely to come from the choice of utterances alone;
-- utterances are drawn one by one, as if independent. Utterances of the
-  same speaker or recording are not, so treat the intervals as a lower
-  bound on the uncertainty, especially for small test sets.
+  zero, the gap is unlikely to come from the choice of speakers alone;
+- speakers come from the `speaker_id` that `evaluate` writes for every
+  utterance. Results files without it (from `score`, or from an older
+  `evaluate`), and runs with a single speaker, fall back to drawing
+  utterances one by one, and the report says so: those intervals are a lower bound on the uncertainty.
+  `--resample-by utterance` draws utterances on purpose, for comparison.
 
 ### Error analysis
 

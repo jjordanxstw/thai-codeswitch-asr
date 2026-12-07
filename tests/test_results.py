@@ -91,3 +91,18 @@ class TestLoadRun:
     def test_missing_file(self, tmp_path: Path) -> None:
         with pytest.raises(FileNotFoundError):
             load_run(tmp_path / "absent.json")
+
+
+class TestSpeakers:
+    def test_reads_the_speaker_of_every_utterance(self, tmp_path: Path) -> None:
+        document = results_document()
+        for item, speaker in zip(document["utterances"], ["spk_a", "spk_b"], strict=True):
+            item["speaker_id"] = speaker
+        run = load_run(write(tmp_path / "x.json", document))
+        assert run.speakers == {"u1": "spk_a", "u2": "spk_b"}
+
+    def test_no_speakers_when_any_utterance_lacks_one(self, tmp_path: Path) -> None:
+        document = results_document()
+        document["utterances"][0]["speaker_id"] = "spk_a"
+        assert load_run(write(tmp_path / "x.json", document)).speakers is None
+        assert load_run(write(tmp_path / "y.json", results_document())).speakers is None

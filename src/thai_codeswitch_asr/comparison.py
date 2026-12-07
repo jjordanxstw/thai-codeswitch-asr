@@ -103,31 +103,75 @@ def _results_rows(runs: Sequence[Run], labels: Sequence[str]) -> list[list[str]]
     return rows
 
 
-def _interval_cell(run: Run, ratio: Ratio, resamples: int, seed: int) -> str:
+def _groups(runs: Sequence[Run], by_speaker: bool) -> list[list[str]] | None:
+    """The speaker of every utterance of every run, or ``None`` to draw utterances.
+
+    A run with a single speaker has nothing to draw from, so it falls back to
+    utterances too.
+    """
+    if not by_speaker or any(run.speakers is None for run in runs):
+        return None
+    groups = [[(run.speakers or {})[key] for key in run.corpus.utterances] for run in runs]
+    return None if any(len(set(run_groups)) < 2 for run_groups in groups) else groups
+
+
+def _draws_sentence(
+    runs: Sequence[Run], groups: list[list[str]] | None, by_speaker: bool, resamples: int, seed: int
+) -> str:
+    level = f"{DEFAULT_CONFIDENCE:.0%}"
+    if groups is not None:
+        counts = sorted({len(set(run_groups)) for run_groups in groups})
+        speakers = f"{counts[0]} speakers" if len(counts) == 1 else "the speakers of each run"
+        return (
+            f"{level} bootstrap intervals from {resamples} draws of speakers with replacement, "
+            f"each with all of its utterances ({speakers}; seed {seed}). They show how much the "
+            "rates could change with other speakers like these; see docs/evaluation.md."
+        )
+    if not by_speaker:
+        why = "Utterances"
+    elif any(run.speakers is None for run in runs):
+        why = "Some results files give no speaker for their utterances, so utterances"
+    else:
+        why = "A run has a single speaker, so utterances"
+    return (
+        f"{level} bootstrap intervals from {resamples} draws of utterances with replacement "
+        f"(seed {seed}). {why} are drawn one by one, as if independent; utterances of the same "
+        "speaker are not, so the real uncertainty is larger. See docs/evaluation.md."
+    )
+
+
+def _interval_cell(
+    run: Run, ratio: Ratio, resamples: int, seed: int, groups: list[str] | None
+) -> str:
     scores = list(run.corpus.utterances.values())
-    found = interval(scores, ratio, resamples=resamples, seed=seed)
+    found = interval(scores, ratio, resamples=resamples, seed=seed, groups=groups)
     return "n/a" if found is None else f"{format_rate(found.low)} to {format_rate(found.high)}"
 
 
 def _interval_lines(
-    runs: Sequence[Run], labels: Sequence[str], resamples: int, seed: int
+    runs: Sequence[Run],
+    labels: Sequence[str],
+    resamples: int,
+    seed: int,
+    groups: list[list[str]] | None,
+    by_speaker: bool,
 ) -> list[str]:
     level = f"{DEFAULT_CONFIDENCE:.0%}"
-    rows = [
-        [
-            label,
-            format_rate(run.corpus.overall.mer.error_rate),
-            _interval_cell(run, mer_ratio, resamples, seed),
-            format_rate(run.corpus.overall.terms.recall),
-            _interval_cell(run, term_recall_ratio, resamples, seed),
-        ]
-        for run, label in zip(runs, labels, strict=True)
-    ]
+    rows = []
+    for index, (run, label) in enumerate(zip(runs, labels, strict=True)):
+        run_groups = None if groups is None else groups[index]
+        rows.append(
+            [
+                label,
+                format_rate(run.corpus.overall.mer.error_rate),
+                _interval_cell(run, mer_ratio, resamples, seed, run_groups),
+                format_rate(run.corpus.overall.terms.recall),
+                _interval_cell(run, term_recall_ratio, resamples, seed, run_groups),
+            ]
+        )
     header = ["Run", "MER", f"MER {level} interval", "Term recall", f"Term recall {level} interval"]
     return [
-        f"{level} bootstrap intervals from {resamples} draws of utterances with replacement "
-        f"(seed {seed}). They show how much the rates could change with another sample of "
-        "utterances like these; see docs/evaluation.md.",
+        _draws_sentence(runs, groups, by_speaker, resamples, seed),
         "",
         *markdown_table(header, rows),
     ]
@@ -138,7 +182,11 @@ def _points(difference: float) -> str:
 
 
 def _paired_lines(
-    runs: Sequence[Run], labels: Sequence[str], resamples: int, seed: int
+    runs: Sequence[Run],
+    labels: Sequence[str],
+    resamples: int,
+    seed: int,
+    groups: list[list[str]] | None,
 ) -> list[str]:
     rated = [i for i, run in enumerate(runs) if run.corpus.overall.mer.error_rate is not None]
     if not rated:
@@ -155,6 +203,7 @@ def _paired_lines(
             best_scores,
             resamples=resamples,
             seed=seed,
+            groups=None if groups is None else groups[best],
         )
         # No draw has a rate only when nearly every reference is empty.
         cells = (
@@ -173,10 +222,11 @@ def _paired_lines(
         f"{level} interval",
         f"Draws where {labels[best]} is lower",
     ]
+    drawn = "speakers" if groups is not None else "utterances"
     return [
         f"Each run against {labels[best]}, the run with the lowest MER, on the same draws of "
-        "utterances. When the interval does not include zero, the gap is unlikely to come from "
-        "the choice of utterances alone.",
+        f"{drawn}. When the interval does not include zero, the gap is unlikely to come from "
+        f"the choice of {drawn} alone.",
         "",
         *markdown_table(header, rows),
     ]
@@ -296,12 +346,15 @@ def render_comparison(
     top: int = 10,
     resamples: int = DEFAULT_RESAMPLES,
     seed: int = 0,
+    by_speaker: bool = True,
 ) -> str:
     """Return a Markdown report comparing runs, with an error analysis of each.
 
     ``top`` limits the lists of missed terms, confusions and substitutions.
     ``resamples`` is the number of bootstrap draws for the confidence
-    intervals, made with ``seed``; 0 leaves the intervals out. Raises
+    intervals, made with ``seed``; 0 leaves the intervals out. The draws
+    pick whole speakers when ``by_speaker`` is true and every run gives the
+    speaker of each utterance, and single utterances otherwise. Raises
     :class:`ValueError` if ``runs`` is empty or ``resamples`` is negative.
     """
     if not runs:
@@ -337,17 +390,18 @@ def render_comparison(
         "",
     ]
     if resamples:
+        groups = _groups(runs, by_speaker)
         lines += [
             "## Confidence intervals",
             "",
-            *_interval_lines(runs, labels, resamples, seed),
+            *_interval_lines(runs, labels, resamples, seed, groups, by_speaker),
             "",
         ]
         if comparable and len(runs) > 1:
             lines += [
                 "## Paired comparison",
                 "",
-                *_paired_lines(runs, labels, resamples, seed),
+                *_paired_lines(runs, labels, resamples, seed, groups),
                 "",
             ]
     lines += [

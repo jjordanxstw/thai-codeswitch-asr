@@ -5,7 +5,8 @@
 Reads ``<folder>/<set>/<run>/results.json`` for both test sets and prints,
 as Markdown: MER and English-term recall of every run on both sets with
 their 95% bootstrap intervals, MER by English density, and the effect of
-the Thai language token on Whisper large-v3.
+the Thai language token on Whisper large-v3. The intervals draw whole
+speakers when a run has two or more, as ``report`` does (ADR 0014).
 """
 
 from __future__ import annotations
@@ -41,14 +42,24 @@ def with_interval(rate: float | None, found: Interval | None) -> str:
     return f"{percent(rate)} ({percent(found.low)}-{percent(found.high)})"
 
 
+def speaker_groups(run: Run) -> list[str] | None:
+    """The speaker of every utterance, or None to draw single utterances."""
+    if run.speakers is None:
+        return None
+    groups = [run.speakers[key] for key in run.corpus.utterances]
+    return groups if len(set(groups)) > 1 else None
+
+
 def mer_cell(run: Run) -> str:
     scores = list(run.corpus.utterances.values())
-    return with_interval(run.corpus.overall.mer.error_rate, interval(scores, mer_ratio))
+    found = interval(scores, mer_ratio, groups=speaker_groups(run))
+    return with_interval(run.corpus.overall.mer.error_rate, found)
 
 
 def recall_cell(run: Run) -> str:
     scores = list(run.corpus.utterances.values())
-    return with_interval(run.corpus.overall.terms.recall, interval(scores, term_recall_ratio))
+    found = interval(scores, term_recall_ratio, groups=speaker_groups(run))
+    return with_interval(run.corpus.overall.terms.recall, found)
 
 
 def real_time_factor(run: Run) -> str:

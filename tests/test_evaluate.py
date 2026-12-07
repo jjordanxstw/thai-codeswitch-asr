@@ -259,6 +259,9 @@ class TestEvaluate:
         assert document["overall"]["mer"]["errors"] == expected.overall.mer.errors
         assert list(document["by_density_bucket"]) == ["0%", "1-20%", "21-50%", ">50%"]
         assert [item["id"] for item in document["utterances"]] == ["utt_0", "utt_1", "utt_2"]
+        assert [item["speaker_id"] for item in document["utterances"]] == [
+            utterance.speaker_id for utterance in dataset.utterances
+        ]
 
     def test_records_everything_needed_to_reproduce_the_run(
         self, dataset: LocalDataset, backend: FakeBackend, tmp_path: Path
