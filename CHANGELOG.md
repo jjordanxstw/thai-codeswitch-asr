@@ -128,6 +128,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `report` draws whole speakers in its bootstrap intervals, using the
+  speaker ID that `evaluate` now writes for every utterance;
+  `--resample-by utterance` draws single utterances as before, and files
+  without speakers fall back to it
+  ([ADR 0014](docs/adr/0014-resample-whole-speakers-in-the-bootstrap.md)).
 - Synthetic speech is allowed in the train split only; before, it was only
   kept out of the test split.
 - [ADR 0002](docs/adr/0002-mixed-error-rate-as-primary-metric.md) (mixed
