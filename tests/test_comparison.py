@@ -320,3 +320,13 @@ class TestSpeakerDraws:
         rows = [line for line in by_speaker.splitlines() if line.startswith("| bad |")]
         other_rows = [line for line in by_utterance.splitlines() if line.startswith("| bad |")]
         assert rows != other_rows
+
+    def test_draws_utterances_when_a_run_has_one_speaker(self) -> None:
+        one = ("spk_a", "spk_a", "spk_a")
+        runs = [
+            with_speakers(make_run("good", GOOD), one),
+            with_speakers(make_run("bad", BAD), one),
+        ]
+        intervals = section(render_comparison(runs), "## Confidence intervals")
+        assert "A run has a single speaker, so utterances are drawn one by one" in intervals
+        assert "% to " in intervals
