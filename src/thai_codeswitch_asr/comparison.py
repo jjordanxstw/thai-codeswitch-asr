@@ -104,10 +104,15 @@ def _results_rows(runs: Sequence[Run], labels: Sequence[str]) -> list[list[str]]
 
 
 def _groups(runs: Sequence[Run], by_speaker: bool) -> list[list[str]] | None:
-    """The speaker of every utterance of every run, or ``None`` to draw utterances."""
+    """The speaker of every utterance of every run, or ``None`` to draw utterances.
+
+    A run with a single speaker has nothing to draw from, so it falls back to
+    utterances too.
+    """
     if not by_speaker or any(run.speakers is None for run in runs):
         return None
-    return [[(run.speakers or {})[key] for key in run.corpus.utterances] for run in runs]
+    groups = [[(run.speakers or {})[key] for key in run.corpus.utterances] for run in runs]
+    return None if any(len(set(run_groups)) < 2 for run_groups in groups) else groups
 
 
 def _draws_sentence(
@@ -122,11 +127,12 @@ def _draws_sentence(
             f"each with all of its utterances ({speakers}; seed {seed}). They show how much the "
             "rates could change with other speakers like these; see docs/evaluation.md."
         )
-    why = (
-        "Some results files give no speaker for their utterances, so utterances"
-        if by_speaker
-        else "Utterances"
-    )
+    if not by_speaker:
+        why = "Utterances"
+    elif any(run.speakers is None for run in runs):
+        why = "Some results files give no speaker for their utterances, so utterances"
+    else:
+        why = "A run has a single speaker, so utterances"
     return (
         f"{level} bootstrap intervals from {resamples} draws of utterances with replacement "
         f"(seed {seed}). {why} are drawn one by one, as if independent; utterances of the same "
