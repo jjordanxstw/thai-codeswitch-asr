@@ -2,6 +2,8 @@
 
 - Status: Accepted
 - Date: 2026-12-07
+- Amended by: [ADR 0014](0014-resample-whole-speakers-in-the-bootstrap.md)
+  (whole speakers are drawn when results files give them)
 
 ## Context
 
