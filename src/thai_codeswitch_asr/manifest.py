@@ -34,8 +34,8 @@ __all__ = [
     "validate_dataset",
 ]
 
-AGE_RANGES = ("18-24", "25-34", "35-44", "45-54", "55-64", "65+")
-"""Allowed age ranges. Only adults are recorded."""
+AGE_RANGES = ("20-24", "25-34", "35-44", "45-54", "55-64", "65+")
+"""Allowed age ranges. Only speakers aged 20 or older are recorded (ADR 0013)."""
 AUDIO_EXTENSIONS = (".flac", ".wav", ".mp3", ".ogg", ".opus")
 """Allowed audio file extensions."""
 
