@@ -178,3 +178,49 @@ class TestPairedDifference:
             [THAI_ONLY, PERFECT], [THAI_ONLY, WRONG], term_recall_ratio, resamples=1, seed=seed
         )
         assert found is None
+
+
+class TestGroups:
+    def test_one_group_per_utterance_draws_like_utterances(self) -> None:
+        scores = [PERFECT] * 6 + [WRONG] * 4
+        groups = [f"spk_{index}" for index in range(len(scores))]
+        assert interval(scores, groups=groups) == interval(scores)
+        others = [WRONG] * 10
+        assert paired_difference(scores, others, groups=groups) == paired_difference(scores, others)
+
+    def test_drawing_speakers_widens_the_interval(self) -> None:
+        # Two speakers: one always right, one always wrong. Drawing single
+        # utterances mixes them in every draw; drawing speakers often picks
+        # one speaker twice.
+        scores = [PERFECT] * 20 + [WRONG] * 20
+        groups = ["spk_a"] * 20 + ["spk_b"] * 20
+        by_utterance = interval(scores)
+        by_speaker = interval(scores, groups=groups)
+        assert by_utterance is not None
+        assert by_speaker is not None
+        assert by_speaker.low < by_utterance.low
+        assert by_speaker.high > by_utterance.high
+        assert by_speaker.low == 0.0
+
+    def test_a_draw_keeps_all_utterances_of_a_speaker(self) -> None:
+        # Every draw of one speaker who has two utterances, one right and one
+        # wrong, has the same rate as the whole set.
+        scores = [PERFECT, WRONG]
+        rate = aggregate(scores).mer.error_rate
+        assert rate is not None
+        assert interval(scores, groups=["spk", "spk"]) == Interval(low=rate, high=rate)
+
+    def test_paired_difference_draws_the_same_speakers_from_both_runs(self) -> None:
+        first = [PERFECT] * 3 + [WRONG] * 3
+        second = [WRONG] * 6
+        groups = ["spk_a"] * 3 + ["spk_b"] * 3
+        found = paired_difference(first, second, groups=groups, resamples=200)
+        assert found is not None
+        assert found.interval.high <= 0
+        assert found.lower_share > 0.5
+
+    def test_rejects_a_group_count_that_does_not_match(self) -> None:
+        with pytest.raises(ValueError, match="one group per utterance: 1 groups, 2 utterances"):
+            interval([PERFECT, WRONG], groups=["spk"])
+        with pytest.raises(ValueError, match="one group per utterance"):
+            paired_difference([PERFECT, WRONG], [WRONG, WRONG], groups=["spk"])
