@@ -152,8 +152,11 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
         transcripts
         ([docs/transcription-guidelines.md](docs/transcription-guidelines.md))
   - [x] Dataset loader for local folders and the Hugging Face Hub
-  - [ ] Decide the minimum speaker age, the dataset license and the data
-        controller; have the consent form reviewed
+  - [x] Decide the minimum speaker age (20), the dataset license (CC BY 4.0)
+        and the data controller (the maintainer)
+        ([ADR 0013](docs/adr/0013-adult-speakers-cc-by-and-the-maintainer-as-data-controller.md))
+  - [ ] Set the retention period of raw recordings and have the consent
+        form reviewed
   - [ ] Write prompts, then record, transcribe and review the first hours
         of real speech
   - [x] Synthetic training speech with eSpeak NG (`synthesize` command,
