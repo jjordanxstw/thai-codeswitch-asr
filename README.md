@@ -9,15 +9,13 @@ of English words. This project builds an evaluation set of Thai-English
 code-switched speech, benchmarks existing models on it, fine-tunes a better
 one, and publishes the data and the model.
 
-> **Status:** early development. Text normalization and the metrics
-> (Phase 1) are done. For the evaluation set ([Phase 2](#roadmap)), the
-> tooling (including synthetic training speech) is ready and recording has
-> not started yet. The benchmark harness (Phase 3), the LoRA fine-tuning
-> pipeline (Phase 4) and the release templates and integration example
-> (Phase 5) are ready. Until the evaluation set exists, the baselines are
-> measured on two public Thai-English test sets
-> ([docs/public-baselines.md](docs/public-baselines.md)); no model is
-> published yet.
+> **Status:** the software is done: metrics, dataset checks, the
+> evaluation harness, LoRA fine-tuning, a transcription command and an HTTP
+> service, with 1,020 tests. Seven open models are benchmarked on two public
+> Thai-English test sets ([results below](#results-so-far)). Still to come,
+> because it needs people: recording the project's own evaluation set
+> (speakers, and a legal review of the consent form), then fine-tuning on it
+> and publishing the data and the model ([roadmap](#roadmap)).
 
 ## Why
 
@@ -38,6 +36,64 @@ Goals:
   getting worse on pure Thai.
 - **Reproducible results:** every number traces back to a config, a commit, a
   dataset version and a model version.
+
+## Results so far
+
+Seven open Whisper models on two public test sets, scored with this
+project's metrics: MER (mixed error rate, lower is better) and English kept
+(the share of English words written as English, higher is better).
+[TVSpeech](https://huggingface.co/datasets/typhoon-ai/TVSpeech) is real
+speech from Thai YouTube channels (300 clips);
+[CS-FLEURS](https://huggingface.co/datasets/byan/cs-fleurs) joins Thai and
+English text-to-speech in one sentence (345 clips). Neither is the
+project's own evaluation set, so treat these as a first look.
+
+| Model | TVSpeech MER (%) | TVSpeech English kept (%) | CS-FLEURS MER (%) | CS-FLEURS English kept (%) |
+|---|---:|---:|---:|---:|
+| Whisper small | 38.8 | 29.0 | 51.6 | 0.5 |
+| Whisper medium | 25.7 | 39.8 | 63.3 | 0.3 |
+| Whisper large-v3 turbo | 23.6 | 57.4 | 45.7 | 0.9 |
+| Whisper large-v3 | 17.4 | 58.2 | 23.7 | 0.9 |
+| Thonburian Whisper medium | 14.2 | 57.6 | 31.6 | 0.7 |
+| Thonburian Whisper large-v3 | 14.2 | 57.9 | 28.0 | 0.9 |
+| Pathumma Whisper large-v3 | **10.1** | 41.5 | **22.5** | 0.4 |
+
+What they show
+([all numbers, 95% intervals and the method](docs/public-baselines.md)):
+
+- **The lowest error rate is not the best code-switching.** Pathumma makes
+  the fewest errors on real speech, but writes half of the English words in
+  Thai script (`Jack Ma` as `แจ๊กมา`) and keeps only 41.5% of them in
+  English, against 58% for the other large models. That is why the project
+  reports English kept next to MER.
+- **English phrases inside a Thai sentence are lost.** On CS-FLEURS every
+  model keeps under 1% of the English words. Letting Whisper detect the
+  language does not help: it picks one language per clip, so switching
+  inside a sentence needs fine-tuning.
+- **Thai fine-tunes beat the original models on real speech** (about 14%
+  against 17.4% MER), and Thonburian medium is as accurate as large-v3 at
+  about three times the speed.
+
+## Quick start
+
+Requires [uv](https://docs.astral.sh/uv/). Score a transcript against a
+reference (no model needed):
+
+```bash
+git clone https://github.com/jjordanxstw/thai-codeswitch-asr
+cd thai-codeswitch-asr
+echo '{"id": "u1", "text": "เดี๋ยว deploy ขึ้น production ก่อน แล้วค่อย review PR นะ"}' > refs.jsonl
+echo '{"id": "u1", "text": "เดี๋ยวดีพลอยขึ้นโปรดักชันก่อน แล้วค่อย review PR นะ"}' > hyps.jsonl
+uv run thai-codeswitch-asr score refs.jsonl hyps.jsonl
+```
+
+Transcribe your own recording with Whisper small on the CPU (installs
+PyTorch and downloads the model, about 1 GB, on first use):
+
+```bash
+uv sync --extra asr
+uv run thai-codeswitch-asr transcribe configs/baselines/whisper-small.toml my-recording.wav
+```
 
 ## Approach
 
@@ -200,13 +256,13 @@ print(score.mer.error_rate, score.terms.recall, score.missed_terms)
 ```text
 src/thai_codeswitch_asr/   Library code: normalization, metrics, data, evaluation, reports and the CLI
 configs/                   Run configs: baselines, synthesis and fine-tuning ablations
+benchmarks/public/         Scripts that prepare the public test sets and run the baselines on them
 examples/                  Integration example: an HTTP service for a model and adapter
 tests/                     Unit tests
 docs/                      Architecture, metrics specification, data policy, decision records
 ```
 
-Folders for pipeline scripts and published reports are added in the phase
-that needs them. See [docs/architecture.md](docs/architecture.md).
+See [docs/architecture.md](docs/architecture.md).
 
 ## Development
 
